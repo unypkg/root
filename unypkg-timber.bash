@@ -11,7 +11,7 @@ if [[ $EUID -gt 0 ]]; then
 fi
 
 export UNY_TEST_MODE="${UNY_TEST_MODE:-yes}"
-export UNY_BASE_REPO="${UNY_BASE_REPO:-unypkg/base}"
+export UNY_BASE_REPO="${UNY_BASE_REPO:-unypkg/root}"
 export UNY_TREE_REPO="${UNY_TREE_REPO:-unypkg/tree}"
 export UNY_TREE_REF="${UNY_TREE_REF:-main}"
 export UNY_FRUITS_REPO="${UNY_FRUITS_REPO:-unypkg/fruits}"

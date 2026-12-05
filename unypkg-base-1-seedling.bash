@@ -33,7 +33,7 @@ export UNY_AUTO_PAT
 export GH_TOKEN
 
 export UNY_TEST_MODE="${UNY_TEST_MODE:-yes}"
-export UNY_TEST_REPO="${UNY_TEST_REPO:-unypkg/base}"
+export UNY_TEST_REPO="${UNY_TEST_REPO:-unypkg/root}"
 export UNY_CREATE_REPOS="${UNY_CREATE_REPOS:-no}"
 export UNY_CHECK_NEWER="${UNY_CHECK_NEWER:-no}"
 export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
@@ -1028,7 +1028,7 @@ EOFUNY2
 
 ######################################################################################################################
 ######################################################################################################################
-### Package Seedling (isolated test artifact / prerelease on unypkg/base)
+### Package Seedling (isolated test artifact / prerelease on unypkg/root)
 
 cd $UNY || exit 1
 if [[ "${UNY_SEPARATE_SOURCES:-no}" == "yes" ]]; then
