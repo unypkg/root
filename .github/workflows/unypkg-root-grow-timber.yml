@@ -16,9 +16,9 @@ on:
                 type: boolean
                 default: true
             timber_fruits:
-                description: "Optional extra fruits to pre-install (e.g. 'm4/latest/dev flex/latest/dev bison/latest/dev')"
+                description: "Build-tool fruits to pre-install in timber (space-separated)"
                 type: string
-                default: ""
+                default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev"
             release_prefix:
                 description: "Release tag prefix (timber or base)"
                 type: choice
