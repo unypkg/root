@@ -7,7 +7,7 @@ env:
     GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
 
 jobs:
-    build-seedling:
+    grow-seedling:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -19,8 +19,8 @@ jobs:
               run: |
                   chmod +x unypkg-root-1-grow-seedling.bash
                   sudo ./unypkg-root-1-grow-seedling.bash
-    build-sapling:
-        needs: build-seedling
+    grow-sapling:
+        needs: grow-seedling
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
