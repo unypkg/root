@@ -1,0 +1,34 @@
+name: Grow Seedling and Sapling (Production)
+
+on: workflow_dispatch
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+
+jobs:
+    grow-seedling:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Save variables to files
+              run: |
+                  echo "$UNY_AUTO_PAT" >UNY_AUTO_PAT
+                  echo "$GH_TOKEN" >GH_TOKEN
+            - name: Run seedling script
+              run: |
+                  chmod +x unypkg-root-1-grow-seedling.bash
+                  sudo ./unypkg-root-1-grow-seedling.bash
+    grow-sapling:
+        needs: grow-seedling
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Save variables to files
+              run: |
+                  echo "$UNY_AUTO_PAT" >UNY_AUTO_PAT
+                  echo "$GH_TOKEN" >GH_TOKEN
+            - name: Run sapling script
+              run: |
+                  chmod +x unypkg-root-2-grow-sapling.bash
+                  sudo ./unypkg-root-2-grow-sapling.bash

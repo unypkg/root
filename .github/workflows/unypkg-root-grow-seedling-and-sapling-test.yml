@@ -35,7 +35,7 @@ on:
                 type: string
                 default: "unypkg/root"
             unypkg_ref:
-                description: "Branch/ref of unypkg/unypkg to use for test build"
+                description: "Branch/ref of unypkg/unypkg to use for test grow"
                 type: string
                 default: "test"
             toolchain_source:
@@ -105,7 +105,7 @@ jobs:
                     ./unypkg-root-0-seeds.bash
                   sudo chown -R "$(id -u):$(id -g)" "$PWD/_sources_cache/sources"
 
-    build-seedling:
+    grow-seedling:
         needs: collect-sources
         if: ${{ github.ref_name == 'test' && inputs.run_seedling }}
         runs-on: ubuntu-latest
@@ -161,9 +161,9 @@ jobs:
                   compression-level: 0
                   retention-days: 7
 
-    build-sapling:
-        needs: [collect-sources, build-seedling]
-        if: ${{ always() && github.ref_name == 'test' && needs.collect-sources.result == 'success' && (needs.build-seedling.result == 'success' || needs.build-seedling.result == 'skipped') }}
+    grow-sapling:
+        needs: [collect-sources, grow-seedling]
+        if: ${{ always() && github.ref_name == 'test' && needs.collect-sources.result == 'success' && (needs.grow-seedling.result == 'success' || needs.grow-seedling.result == 'skipped') }}
         runs-on: ubuntu-latest
         steps:
             - name: Checkout base (test branch)
