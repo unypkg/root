@@ -19,7 +19,7 @@ export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
 export UNY_PUBLISH_RELEASE="${UNY_PUBLISH_RELEASE:-yes}"
 export UNY_UPGRADE_PACKAGES="${UNY_UPGRADE_PACKAGES:-yes}"
-export UNY_TIMBER_FRUITS="${UNY_TIMBER_FRUITS:-}"
+export UNY_TIMBER_FRUITS="${UNY_TIMBER_FRUITS:-m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev}"
 export UNY_RELEASE_PREFIX="${UNY_RELEASE_PREFIX:-timber}"
 
 if [[ -f UNY_AUTO_PAT ]]; then
