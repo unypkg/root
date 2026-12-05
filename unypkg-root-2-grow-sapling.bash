@@ -60,8 +60,8 @@ if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
     chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
     ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
     ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
-    mkdir -p /uny/git/unypkg
-    ln -sf /uny/pkg/unypkg/fn /uny/git/unypkg/fn
+    mkdir -p /uny/git/unypkg/lib
+    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 else
     UNY_ALLOW_REINSTALL=yes UNY_V2=yes wget -qO- "https://raw.githubusercontent.com/unypkg/unypkg/refs/heads/${UNY_UNYPKG_REF}/inst" | sh
 fi
@@ -74,7 +74,7 @@ else
 fi
 
 ### unypkg functions
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 source /uny/git/tree/tend/pollinate.sh
 
 uny_build_date
@@ -147,7 +147,8 @@ if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
     chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
     ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
     ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
-    ln -sf /uny/pkg/unypkg/fn /uny/git/unypkg/fn
+    mkdir -p /uny/git/unypkg/lib
+    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 else
     /bin/unyp upd
 fi
@@ -208,7 +209,7 @@ echo -n "/uny/include${cplus_include_base[*]}:/uny/include${cplus_include_base[*
 ### Building packages
 
 # shellcheck source=/dev/null
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 # shellcheck source=/dev/null
 source /uny/git/tree/tend/pollinate.sh
 # shellcheck source=/dev/null
@@ -1150,7 +1151,7 @@ EOF
 unyc <<'EOFUNY4' || exit 1
 set -evx
 # shellcheck source=/dev/null
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 # shellcheck source=/dev/null
 source /uny/git/tree/tend/pollinate.sh
 # shellcheck source=/dev/null

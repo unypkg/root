@@ -62,8 +62,8 @@ if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
     chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
     ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
     ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
-    mkdir -p /uny/git/unypkg
-    ln -sf /uny/pkg/unypkg/fn /uny/git/unypkg/fn
+    mkdir -p /uny/git/unypkg/lib
+    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 else
     UNY_ALLOW_REINSTALL=yes UNY_V2=yes wget -qO- "https://raw.githubusercontent.com/unypkg/unypkg/refs/heads/${UNY_UNYPKG_REF}/inst" | sh
 fi
@@ -76,7 +76,7 @@ else
 fi
 
 ### unypkg functions
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 source /uny/git/tree/tend/pollinate.sh
 
 # Prevent 15-minute wget read stalls and route ftp.gnu.org through ftpmirror.gnu.org
@@ -187,7 +187,7 @@ set -evx
 ######################################################################################################################
 ### Functions
 
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 source /uny/git/tree/tend/pollinate.sh
 
 ######################################################################################################################
@@ -209,7 +209,7 @@ PATH=$UNY/tools/bin:$PATH
 CONFIG_SITE=$UNY/usr/share/config.site
 export UNY LC_ALL UNY_TGT PATH CONFIG_SITE
 MAKEFLAGS="-j$(nproc)"
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 source /uny/git/tree/tend/pollinate.sh
 EOF
 EOFUNY
@@ -906,7 +906,7 @@ chmod -v 600 /var/log/btmp
 ### Functions
 
 # shellcheck source=/dev/null
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 # shellcheck source=/dev/null
 source /uny/git/tree/tend/pollinate.sh
 

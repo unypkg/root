@@ -23,12 +23,13 @@ export UNY_RUN_TESTS="${UNY_RUN_TESTS:-no}"
 export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_TOOLCHAIN_SOURCE="${UNY_TOOLCHAIN_SOURCE:-stable-lfs}"
 
-if [[ ! -f /uny/git/unypkg/fn ]]; then
+if [[ ! -f /uny/git/unypkg/lib/core.sh ]]; then
     apt-get update && apt-get install -y curl wget git zstd autoconf automake libtool gettext autopoint xz-utils bzip2 make
     mkdir -p /uny/pkg/unypkg /uny/git/unypkg
     if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
         cp -a "$UNY_UNYPKG_DIR"/* /uny/pkg/unypkg/
-        ln -sf /uny/pkg/unypkg/fn /uny/git/unypkg/fn
+        mkdir -p /uny/git/unypkg/lib
+        ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
     else
         UNY_ALLOW_REINSTALL=yes UNY_V2=yes wget -qO- "https://raw.githubusercontent.com/unypkg/unypkg/refs/heads/${UNY_UNYPKG_REF}/inst" | sh
     fi
@@ -43,7 +44,7 @@ if [[ ! -f /uny/git/tree/tend/pollinate.sh ]]; then
     fi
 fi
 
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
 source /uny/git/tree/tend/pollinate.sh
 # fn enables nullglob, which would strip unquoted git ls-remote refspec globs (e.g. refs/tags/v1.4*)
 shopt -u nullglob

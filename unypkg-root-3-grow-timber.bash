@@ -61,7 +61,7 @@ else
 fi
 
 # 2. Refresh unypkg runtime and pollinate.sh
-mkdir -p /uny/pkg/unypkg /uny/git/unypkg /uny/git/tree/tend /uny/build /uny/tmp
+mkdir -p /uny/pkg/unypkg /uny/git/unypkg/lib /uny/git/tree/tend /uny/build /uny/tmp
 chmod 1777 /uny/tmp
 
 if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
@@ -76,7 +76,7 @@ fi
 chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
 ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
 ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
-ln -sf /uny/pkg/unypkg/fn /uny/git/unypkg/fn
+ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 
 if [[ -n "${UNY_TREE_DIR:-}" && -f "$UNY_TREE_DIR/tend/pollinate.sh" ]]; then
     cp -a "$UNY_TREE_DIR/tend/pollinate.sh" /uny/git/tree/tend/pollinate.sh
