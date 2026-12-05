@@ -1,0 +1,87 @@
+name: Build Timber (Refresh Base + Fruits)
+
+on:
+    workflow_dispatch:
+        inputs:
+            test_mode:
+                description: "Publish as prerelease (*-test-*) using unypkg@test"
+                type: boolean
+                default: true
+            unypkg_ref:
+                description: "Branch/ref of unypkg/unypkg to use"
+                type: string
+                default: "test"
+            upgrade_packages:
+                description: "Run unyp upgrade against harvest/fruits.idx to pull minor toolchain/core updates"
+                type: boolean
+                default: true
+            timber_fruits:
+                description: "Optional extra fruits to pre-install (e.g. 'm4/latest/dev flex/latest/dev bison/latest/dev')"
+                type: string
+                default: ""
+            release_prefix:
+                description: "Release tag prefix (timber or base)"
+                type: choice
+                options:
+                    - "timber"
+                    - "base"
+                default: "timber"
+            publish_release:
+                description: "Publish release to unypkg/base"
+                type: boolean
+                default: true
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+
+jobs:
+    build-timber:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Checkout unypkg (${{ inputs.unypkg_ref }})
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/unypkg
+                  ref: ${{ inputs.unypkg_ref }}
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _unypkg
+
+            - name: Checkout tree (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
+
+            - name: Build timber rootfs
+              run: |
+                  mkdir -p "$PWD/artifacts"
+                  chmod +x unypkg-timber.bash
+                  sudo env \
+                    UNY_AUTO_PAT="$UNY_AUTO_PAT" \
+                    GH_TOKEN="$GH_TOKEN" \
+                    GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
+                    UNY_TEST_MODE="${{ inputs.test_mode && 'yes' || 'no' }}" \
+                    UNY_BASE_REPO="unypkg/base" \
+                    UNY_UNYPKG_DIR="$PWD/_unypkg" \
+                    UNY_UNYPKG_REF="${{ inputs.unypkg_ref }}" \
+                    UNY_TREE_DIR="$PWD/_tree" \
+                    UNY_UPGRADE_PACKAGES="${{ inputs.upgrade_packages && 'yes' || 'no' }}" \
+                    UNY_TIMBER_FRUITS="${{ inputs.timber_fruits }}" \
+                    UNY_RELEASE_PREFIX="${{ inputs.release_prefix }}" \
+                    UNY_PUBLISH_RELEASE="${{ inputs.publish_release && 'yes' || 'no' }}" \
+                    UNY_ARTIFACT_DIR="$PWD/artifacts" \
+                    ./unypkg-timber.bash
+
+            - name: Upload timber artifacts
+              if: ${{ always() }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: timber-outputs
+                  path: artifacts/*
+                  compression-level: 0
+                  retention-days: 14
