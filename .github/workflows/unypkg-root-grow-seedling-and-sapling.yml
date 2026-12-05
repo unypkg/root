@@ -1,4 +1,4 @@
-name: Grow Sapling (Production)
+name: Grow Seedling and Sapling (Production)
 
 on: workflow_dispatch
 
@@ -17,8 +17,8 @@ jobs:
                   echo "$GH_TOKEN" >GH_TOKEN
             - name: Run seedling script
               run: |
-                  chmod +x unypkg-base-1-seedling.bash
-                  sudo ./unypkg-base-1-seedling.bash
+                  chmod +x unypkg-root-1-grow-seedling.bash
+                  sudo ./unypkg-root-1-grow-seedling.bash
     build-sapling:
         needs: build-seedling
         runs-on: ubuntu-latest
@@ -30,5 +30,5 @@ jobs:
                   echo "$GH_TOKEN" >GH_TOKEN
             - name: Run sapling script
               run: |
-                  chmod +x unypkg-base-2-sapling.bash
-                  sudo ./unypkg-base-2-sapling.bash
+                  chmod +x unypkg-root-2-grow-sapling.bash
+                  sudo ./unypkg-root-2-grow-sapling.bash

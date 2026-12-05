@@ -1,4 +1,4 @@
-name: Build Timber (Refresh Base + Fruits)
+name: Build Timber (Refresh Root + Fruits)
 
 on:
     workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
             - name: Build timber rootfs
               run: |
                   mkdir -p "$PWD/artifacts"
-                  chmod +x unypkg-timber.bash
+                  chmod +x unypkg-root-3-grow-timber.bash
                   sudo env \
                     UNY_AUTO_PAT="$UNY_AUTO_PAT" \
                     GH_TOKEN="$GH_TOKEN" \
@@ -75,7 +75,7 @@ jobs:
                     UNY_RELEASE_PREFIX="${{ inputs.release_prefix }}" \
                     UNY_PUBLISH_RELEASE="${{ inputs.publish_release && 'yes' || 'no' }}" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
-                    ./unypkg-timber.bash
+                    ./unypkg-root-3-grow-timber.bash
 
             - name: Upload timber artifacts
               if: ${{ always() }}

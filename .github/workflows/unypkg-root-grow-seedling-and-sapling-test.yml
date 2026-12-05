@@ -1,4 +1,4 @@
-name: Grow Sapling (Test)
+name: Grow Seedling and Sapling (Test)
 
 on:
     workflow_dispatch:
@@ -81,7 +81,7 @@ jobs:
               uses: actions/cache@v6
               with:
                   path: _sources_cache/sources
-                  key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-base-0-sources.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
+                  key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-root-0-seeds.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
                   restore-keys: |
                       uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-
 
@@ -89,7 +89,7 @@ jobs:
               if: ${{ inputs.refresh_sources || steps.sources-cache.outputs.cache-hit != 'true' }}
               run: |
                   mkdir -p "$PWD/_sources_cache/sources"
-                  chmod +x unypkg-base-0-sources.bash
+                  chmod +x unypkg-root-0-seeds.bash
                   sudo env \
                     UNY="$PWD/_sources_cache" \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
@@ -102,7 +102,7 @@ jobs:
                     UNY_ARCHIVE_FORMAT="$UNY_ARCHIVE_FORMAT" \
                     UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
                     UNY_TOOLCHAIN_SOURCE="$UNY_TOOLCHAIN_SOURCE" \
-                    ./unypkg-base-0-sources.bash
+                    ./unypkg-root-0-seeds.bash
                   sudo chown -R "$(id -u):$(id -g)" "$PWD/_sources_cache/sources"
 
     build-seedling:
@@ -125,7 +125,7 @@ jobs:
               uses: actions/cache/restore@v6
               with:
                   path: _sources_cache/sources
-                  key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-base-0-sources.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
+                  key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-root-0-seeds.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
                   fail-on-cache-miss: true
 
             - name: Run Seedling (isolated test mode)
@@ -133,7 +133,7 @@ jobs:
                   mkdir -p "$PWD/artifacts"
                   sudo mkdir -p /uny/sources
                   sudo mv "$PWD/_sources_cache/sources"/* /uny/sources/
-                  chmod +x unypkg-base-1-seedling.bash
+                  chmod +x unypkg-root-1-grow-seedling.bash
                   sudo env \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
@@ -150,7 +150,7 @@ jobs:
                     UNY_PUBLISH_RELEASE="$UNY_PUBLISH_RELEASE" \
                     UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
                     UNY_TOOLCHAIN_SOURCE="$UNY_TOOLCHAIN_SOURCE" \
-                    ./unypkg-base-1-seedling.bash
+                    ./unypkg-root-1-grow-seedling.bash
 
             - name: Upload Seedling artifact (only when release publishing is off)
               if: ${{ !inputs.publish_test_release }}
@@ -181,7 +181,7 @@ jobs:
               uses: actions/cache/restore@v6
               with:
                   path: _sources_cache/sources
-                  key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-base-0-sources.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
+                  key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-root-0-seeds.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
                   fail-on-cache-miss: true
 
             - name: Download Seedling artifact (only when release publishing is off)
@@ -198,7 +198,7 @@ jobs:
                   if [ -d "_seedling" ]; then
                     SEEDLING_ARCHIVE="$(find "$PWD/_seedling" -maxdepth 1 -type f | head -n 1)"
                   fi
-                  chmod +x unypkg-base-2-sapling.bash
+                  chmod +x unypkg-root-2-grow-sapling.bash
                   sudo env \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
@@ -213,7 +213,7 @@ jobs:
                     UNY_ARCHIVE_FORMAT="$UNY_ARCHIVE_FORMAT" \
                     UNY_PUBLISH_RELEASE="$UNY_PUBLISH_RELEASE" \
                     UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
-                    ./unypkg-base-2-sapling.bash
+                    ./unypkg-root-2-grow-sapling.bash
 
             - name: Upload Sapling outputs (only when release publishing is off, or logs/reports on failure)
               if: ${{ failure() || !inputs.publish_test_release }}
