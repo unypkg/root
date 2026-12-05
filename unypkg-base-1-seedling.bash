@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC1091,SC2154
 
-## This is the unypkg base system build script - stage 1
+## This is the unypkg rootfs build script - seedling (bootstrap toolchain)
 ## Created by Micha Cassola mich@casso.la
 ######################################################################################################################
 ######################################################################################################################
@@ -13,7 +13,7 @@ cat <<EOF
 ######################################################################################################################
 ######################################################################################################################
 
-Stage 1 - Setting up the build system
+Seedling - Setting up the bootstrap build system
 
 ######################################################################################################################
 ######################################################################################################################
@@ -1028,27 +1028,27 @@ EOFUNY2
 
 ######################################################################################################################
 ######################################################################################################################
-### Package Stage 1 (isolated test artifact / sandbox release, never touching unypkg/stage1)
+### Package Seedling (isolated test artifact / prerelease on unypkg/base)
 
 cd $UNY || exit 1
 if [[ "${UNY_SEPARATE_SOURCES:-no}" == "yes" ]]; then
-    echo "Removing /uny/sources from stage1 archive (UNY_SEPARATE_SOURCES=yes)"
+    echo "Removing /uny/sources from seedling archive (UNY_SEPARATE_SOURCES=yes)"
     rm -rf "$UNY"/sources/*
 fi
 mkdir -p "${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}"
 if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
-    stage1_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/stage1-test-${uny_build_date_now}.tar.zst"
-    tar --zstd -cpf "$stage1_archive" .
+    seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/seedling-test-${uny_build_date_now}.tar.zst"
+    tar --zstd -cpf "$seedling_archive" .
 else
-    stage1_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/stage1-test-${uny_build_date_now}.tar.xz"
-    XZ_OPT="-0 --threads=0" tar -cJpf "$stage1_archive" .
+    seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/seedling-test-${uny_build_date_now}.tar.xz"
+    XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" .
 fi
 
 if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
     if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
         uny_ensure_test_repo "$UNY_TEST_REPO"
-        gh -R "$UNY_TEST_REPO" release create "stage1-test-${uny_build_date_now}" --prerelease --generate-notes "$stage1_archive"
+        gh -R "$UNY_TEST_REPO" release create "seedling-test-${uny_build_date_now}" --prerelease --generate-notes "$seedling_archive"
     fi
 else
-    gh -R unypkg/stage1 release create stage1-"$uny_build_date_now" --generate-notes "$stage1_archive"
+    gh -R "$UNY_TEST_REPO" release create "seedling-${uny_build_date_now}" --generate-notes "$seedling_archive"
 fi

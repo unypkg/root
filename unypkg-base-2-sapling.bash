@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC1091,SC2154
 
-## This is the unypkg base system build script - stage 2
+## This is the unypkg rootfs build script - sapling (minimal self-hosting base)
 ## Created by michacassola mich@casso.la
 ######################################################################################################################
 ######################################################################################################################
@@ -13,7 +13,7 @@ cat <<EOF
 ######################################################################################################################
 ######################################################################################################################
 
-Stage 2 - Building the final system in the /uny chroot
+Sapling - Building the minimal self-hosting system in the /uny chroot
 
 ######################################################################################################################
 ######################################################################################################################
@@ -100,33 +100,33 @@ df -h
 
 ######################################################################################################################
 ######################################################################################################################
-### Download / Extract Stage 1
+### Download / Extract Seedling
 
 mkdir -pv "$UNY"
 cd "$UNY" || exit 1
 
-if [[ -n "${UNY_STAGE1_ARCHIVE:-}" && -f "$UNY_STAGE1_ARCHIVE" ]]; then
-    echo "Extracting provided Stage 1 archive: $UNY_STAGE1_ARCHIVE"
-    tar --auto-compress -xf "$UNY_STAGE1_ARCHIVE"
+if [[ -n "${UNY_SEEDLING_ARCHIVE:-}" && -f "$UNY_SEEDLING_ARCHIVE" ]]; then
+    echo "Extracting provided seedling archive: $UNY_SEEDLING_ARCHIVE"
+    tar --auto-compress -xf "$UNY_SEEDLING_ARCHIVE"
 elif [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
-    echo "Downloading latest Stage 1 test release from $UNY_TEST_REPO..."
-    stage1_tag="$(gh release list -R "$UNY_TEST_REPO" --limit 50 --json tagName -q '[.[] | select(.tagName | startswith("stage1-test-"))][0].tagName')"
-    if [[ -z "$stage1_tag" || "$stage1_tag" == "null" ]]; then
-        echo "No stage1-test-* release found in $UNY_TEST_REPO. Aborting." >&2
+    echo "Downloading latest seedling test release from $UNY_TEST_REPO..."
+    seedling_tag="$(gh release list -R "$UNY_TEST_REPO" --limit 50 --json tagName -q '[.[] | select(.tagName | startswith("seedling-test-") or startswith("stage1-test-"))][0].tagName')"
+    if [[ -z "$seedling_tag" || "$seedling_tag" == "null" ]]; then
+        echo "No seedling-test-* or stage1-test-* release found in $UNY_TEST_REPO. Aborting." >&2
         exit 1
     fi
-    uny_build_date_now="${stage1_tag#stage1-test-}"
-    gh release download "$stage1_tag" -R "$UNY_TEST_REPO" -D /tmp/stage1-dl
-    stage1_dl_file="$(find /tmp/stage1-dl -maxdepth 1 -type f | head -n 1)"
-    tar --auto-compress -xf "$stage1_dl_file"
-    rm -rf /tmp/stage1-dl
+    uny_build_date_now="${seedling_tag#seedling-test-}"
+    uny_build_date_now="${uny_build_date_now#stage1-test-}"
+    gh release download "$seedling_tag" -R "$UNY_TEST_REPO" -D /tmp/seedling-dl
+    seedling_dl_file="$(find /tmp/seedling-dl -maxdepth 1 -type f | head -n 1)"
+    tar --auto-compress -xf "$seedling_dl_file"
+    rm -rf /tmp/seedling-dl
 else
-    stage1_release_url="$(curl -Ls -o /dev/null -w "%{url_effective}" https://github.com/unypkg/stage1/releases/latest)"
-    stage1_download_url="$(echo "$stage1_release_url" | sed -e "s|/tag/|/download/|" -e "s|\([^/]*$\)|\1/\1.tar.xz|")"
-    stage1_filename="${stage1_release_url##*/}.tar.xz"
-    wget -q "$stage1_download_url"
-    tar xf "$stage1_filename"
-    rm "$stage1_filename"
+    seedling_tag="$(gh release list -R "$UNY_TEST_REPO" --limit 50 --json tagName,isPrerelease -q '[.[] | select(.isPrerelease == false and (.tagName | startswith("seedling-")))][0].tagName')"
+    gh release download "$seedling_tag" -R "$UNY_TEST_REPO" -D /tmp/seedling-dl
+    seedling_dl_file="$(find /tmp/seedling-dl -maxdepth 1 -type f | head -n 1)"
+    tar --auto-compress -xf "$seedling_dl_file"
+    rm -rf /tmp/seedling-dl
 fi
 
 if [[ -n "${UNY_SOURCES_DIR:-}" && -d "$UNY_SOURCES_DIR" ]]; then
@@ -135,7 +135,7 @@ if [[ -n "${UNY_SOURCES_DIR:-}" && -d "$UNY_SOURCES_DIR" ]]; then
     cp -a "$UNY_SOURCES_DIR"/* "$UNY/sources/"
 fi
 
-# Refresh v2 unypkg scripts and chroot links on top of extracted stage1
+# Refresh unypkg scripts and chroot links on top of extracted seedling
 mkdir -p /uny/pkg/unypkg /uny/etc /uny/build /uny/ver
 ln -sfn /uny/etc /etc/uny
 for dir in pkg git etc build ver; do
@@ -1508,25 +1508,26 @@ mkdir -p "$artifact_dir"
 cp -a "$UNY"/ver/manifest "$artifact_dir/manifest-${uny_snapshot_ver}.txt"
 
 if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
-    logs_archive="${artifact_dir}/unypkg-base-test-logs-${uny_snapshot_ver}.tar.zst"
-    base_archive="${artifact_dir}/unypkg-base-test-${uny_snapshot_ver}.tar.zst"
+    logs_archive="${artifact_dir}/unypkg-sapling-test-logs-${uny_snapshot_ver}.tar.zst"
+    sapling_archive="${artifact_dir}/unypkg-sapling-test-${uny_snapshot_ver}.tar.zst"
     tar --zstd -cpf "$logs_archive" uny/build/logs
     mv -v "$UNY"/uny/build/logs /var/uny/build/logs
-    tar --exclude='./tmp' --zstd -cpf "$base_archive" .
+    tar --exclude='./tmp' --zstd -cpf "$sapling_archive" .
 else
-    logs_archive="${artifact_dir}/unypkg-base-test-logs-${uny_snapshot_ver}.tar.xz"
-    base_archive="${artifact_dir}/unypkg-base-test-${uny_snapshot_ver}.tar.xz"
+    logs_archive="${artifact_dir}/unypkg-sapling-test-logs-${uny_snapshot_ver}.tar.xz"
+    sapling_archive="${artifact_dir}/unypkg-sapling-test-${uny_snapshot_ver}.tar.xz"
     XZ_OPT="--threads=0" tar -cJpf "$logs_archive" uny/build/logs
     mv -v "$UNY"/uny/build/logs /var/uny/build/logs
-    XZ_OPT="-9 --threads=0" tar --exclude='./tmp' -cJpf "$base_archive" .
+    XZ_OPT="-9 --threads=0" tar --exclude='./tmp' -cJpf "$sapling_archive" .
 fi
 
 if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
     if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
         uny_ensure_test_repo "$UNY_TEST_REPO"
-        gh -R "$UNY_TEST_REPO" release create "base-test-${uny_snapshot_ver}" --prerelease --generate-notes \
-            "$base_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
+        gh -R "$UNY_TEST_REPO" release create "sapling-test-${uny_snapshot_ver}" --prerelease --generate-notes \
+            "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
     fi
 else
-    gh -R unypkg/base release create "$uny_build_date_now" --generate-notes "$logs_archive" "$base_archive"
+    gh -R "$UNY_TEST_REPO" release create "sapling-${uny_snapshot_ver}" --generate-notes \
+        "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
 fi

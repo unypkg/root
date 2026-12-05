@@ -1,4 +1,4 @@
-name: Build unypkg Base System
+name: Grow Sapling (Production)
 
 on: workflow_dispatch
 
@@ -7,7 +7,7 @@ env:
     GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
 
 jobs:
-    build-unypkg-stage-1:
+    build-seedling:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -15,12 +15,12 @@ jobs:
               run: |
                   echo "$UNY_AUTO_PAT" >UNY_AUTO_PAT
                   echo "$GH_TOKEN" >GH_TOKEN
-            - name: Run stage1 script
+            - name: Run seedling script
               run: |
-                  chmod +x unypkg-base-build-stage1.bash
-                  sudo ./unypkg-base-build-stage1.bash
-    build-unypkg-stage-2:
-        needs: build-unypkg-stage-1
+                  chmod +x unypkg-base-1-seedling.bash
+                  sudo ./unypkg-base-1-seedling.bash
+    build-sapling:
+        needs: build-seedling
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -28,7 +28,7 @@ jobs:
               run: |
                   echo "$UNY_AUTO_PAT" >UNY_AUTO_PAT
                   echo "$GH_TOKEN" >GH_TOKEN
-            - name: Run stage2 script
+            - name: Run sapling script
               run: |
-                  chmod +x unypkg-base-build-stage2.bash
-                  sudo ./unypkg-base-build-stage2.bash
+                  chmod +x unypkg-base-2-sapling.bash
+                  sudo ./unypkg-base-2-sapling.bash
