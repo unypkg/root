@@ -27,7 +27,7 @@ on:
                     - "base"
                 default: "timber"
             publish_release:
-                description: "Publish release to unypkg/base"
+                description: "Publish release to unypkg/root"
                 type: boolean
                 default: true
 
@@ -66,7 +66,7 @@ jobs:
                     GH_TOKEN="$GH_TOKEN" \
                     GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
                     UNY_TEST_MODE="${{ inputs.test_mode && 'yes' || 'no' }}" \
-                    UNY_BASE_REPO="unypkg/base" \
+                    UNY_BASE_REPO="unypkg/root" \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
                     UNY_UNYPKG_REF="${{ inputs.unypkg_ref }}" \
                     UNY_TREE_DIR="$PWD/_tree" \

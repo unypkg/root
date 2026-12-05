@@ -33,7 +33,7 @@ on:
             test_repo:
                 description: "GitHub repository for test prereleases"
                 type: string
-                default: "unypkg/base"
+                default: "unypkg/root"
             unypkg_ref:
                 description: "Branch/ref of unypkg/unypkg to use for test build"
                 type: string
