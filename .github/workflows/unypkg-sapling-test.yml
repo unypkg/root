@@ -1,10 +1,10 @@
-name: Test unypkg Base Build (Isolated)
+name: Grow Sapling (Test)
 
 on:
     workflow_dispatch:
         inputs:
-            run_stage1:
-                description: "Run Stage 1 before Stage 2 (false reuses latest stage1-test-* from test_repo)"
+            run_seedling:
+                description: "Run Seedling before Sapling (false reuses latest seedling-test-* from test_repo)"
                 type: boolean
                 default: true
             refresh_sources:
@@ -27,7 +27,7 @@ on:
                     - "xz"
                 default: "zst"
             publish_test_release:
-                description: "Publish test prereleases (stage1-test-* / base-test-*) to test_repo"
+                description: "Publish test prereleases (seedling-test-* / sapling-test-*) to test_repo"
                 type: boolean
                 default: true
             test_repo:
@@ -105,9 +105,9 @@ jobs:
                     ./unypkg-base-0-sources.bash
                   sudo chown -R "$(id -u):$(id -g)" "$PWD/_sources_cache/sources"
 
-    build-stage-1:
+    build-seedling:
         needs: collect-sources
-        if: ${{ github.ref_name == 'test' && inputs.run_stage1 }}
+        if: ${{ github.ref_name == 'test' && inputs.run_seedling }}
         runs-on: ubuntu-latest
         steps:
             - name: Checkout base (test branch)
@@ -128,12 +128,12 @@ jobs:
                   key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-base-0-sources.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
                   fail-on-cache-miss: true
 
-            - name: Run Stage 1 (isolated test mode)
+            - name: Run Seedling (isolated test mode)
               run: |
                   mkdir -p "$PWD/artifacts"
                   sudo mkdir -p /uny/sources
                   sudo mv "$PWD/_sources_cache/sources"/* /uny/sources/
-                  chmod +x unypkg-base-1-stage1.bash
+                  chmod +x unypkg-base-1-seedling.bash
                   sudo env \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
@@ -150,20 +150,20 @@ jobs:
                     UNY_PUBLISH_RELEASE="$UNY_PUBLISH_RELEASE" \
                     UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
                     UNY_TOOLCHAIN_SOURCE="$UNY_TOOLCHAIN_SOURCE" \
-                    ./unypkg-base-1-stage1.bash
+                    ./unypkg-base-1-seedling.bash
 
-            - name: Upload Stage 1 artifact (only when release publishing is off)
+            - name: Upload Seedling artifact (only when release publishing is off)
               if: ${{ !inputs.publish_test_release }}
               uses: actions/upload-artifact@v7
               with:
-                  name: stage1-test-rootfs
-                  path: artifacts/stage1-test-*
+                  name: seedling-test-rootfs
+                  path: artifacts/seedling-test-*
                   compression-level: 0
                   retention-days: 7
 
-    build-stage-2:
-        needs: [collect-sources, build-stage-1]
-        if: ${{ always() && github.ref_name == 'test' && needs.collect-sources.result == 'success' && (needs.build-stage-1.result == 'success' || needs.build-stage-1.result == 'skipped') }}
+    build-sapling:
+        needs: [collect-sources, build-seedling]
+        if: ${{ always() && github.ref_name == 'test' && needs.collect-sources.result == 'success' && (needs.build-seedling.result == 'success' || needs.build-seedling.result == 'skipped') }}
         runs-on: ubuntu-latest
         steps:
             - name: Checkout base (test branch)
@@ -184,26 +184,26 @@ jobs:
                   key: uny-sources-${{ inputs.toolchain_source }}-${{ inputs.run_tests }}-${{ inputs.archive_format }}-${{ hashFiles('unypkg-base-0-sources.bash') }}${{ inputs.refresh_sources && format('-{0}', github.run_id) || '' }}
                   fail-on-cache-miss: true
 
-            - name: Download Stage 1 artifact (only when release publishing is off)
-              if: ${{ inputs.run_stage1 && !inputs.publish_test_release }}
+            - name: Download Seedling artifact (only when release publishing is off)
+              if: ${{ inputs.run_seedling && !inputs.publish_test_release }}
               uses: actions/download-artifact@v8
               with:
-                  name: stage1-test-rootfs
-                  path: _stage1
+                  name: seedling-test-rootfs
+                  path: _seedling
 
-            - name: Run Stage 2 (isolated test mode)
+            - name: Run Sapling (isolated test mode)
               run: |
                   mkdir -p "$PWD/artifacts"
-                  STAGE1_ARCHIVE=""
-                  if [ -d "_stage1" ]; then
-                    STAGE1_ARCHIVE="$(find "$PWD/_stage1" -maxdepth 1 -type f | head -n 1)"
+                  SEEDLING_ARCHIVE=""
+                  if [ -d "_seedling" ]; then
+                    SEEDLING_ARCHIVE="$(find "$PWD/_seedling" -maxdepth 1 -type f | head -n 1)"
                   fi
-                  chmod +x unypkg-base-2-stage2.bash
+                  chmod +x unypkg-base-2-sapling.bash
                   sudo env \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
                     UNY_SOURCES_DIR="$PWD/_sources_cache/sources" \
-                    UNY_STAGE1_ARCHIVE="$STAGE1_ARCHIVE" \
+                    UNY_SEEDLING_ARCHIVE="$SEEDLING_ARCHIVE" \
                     UNY_AUTO_PAT="$UNY_AUTO_PAT" \
                     GH_TOKEN="$GH_TOKEN" \
                     GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
@@ -213,13 +213,13 @@ jobs:
                     UNY_ARCHIVE_FORMAT="$UNY_ARCHIVE_FORMAT" \
                     UNY_PUBLISH_RELEASE="$UNY_PUBLISH_RELEASE" \
                     UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
-                    ./unypkg-base-2-stage2.bash
+                    ./unypkg-base-2-sapling.bash
 
-            - name: Upload Stage 2 outputs (only when release publishing is off, or logs/reports on failure)
+            - name: Upload Sapling outputs (only when release publishing is off, or logs/reports on failure)
               if: ${{ failure() || !inputs.publish_test_release }}
               uses: actions/upload-artifact@v7
               with:
-                  name: base-test-outputs
+                  name: sapling-test-outputs
                   path: artifacts/*
                   compression-level: 0
                   retention-days: 14
