@@ -1,4 +1,4 @@
-name: Grow Timber (Refresh Root + Fruits)
+name: Grow Trunk (Refresh Root + Fruits)
 
 on:
     workflow_dispatch:
@@ -15,17 +15,17 @@ on:
                 description: "Run unyp upgrade against harvest/fruits.idx to pull minor toolchain/core updates"
                 type: boolean
                 default: true
-            timber_fruits:
-                description: "Build-tool fruits to pre-install in timber (space-separated)"
+            trunk_fruits:
+                description: "Build-tool fruits to pre-install in trunk (space-separated)"
                 type: string
                 default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev"
             release_prefix:
-                description: "Release tag prefix (timber or base)"
+                description: "Release tag prefix (trunk or base)"
                 type: choice
                 options:
-                    - "timber"
+                    - "trunk"
                     - "base"
-                default: "timber"
+                default: "trunk"
             publish_release:
                 description: "Publish release to unypkg/root"
                 type: boolean
@@ -36,7 +36,7 @@ env:
     GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
 
 jobs:
-    grow-timber:
+    grow-trunk:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -57,10 +57,10 @@ jobs:
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _tree
 
-            - name: Grow timber rootfs
+            - name: Grow trunk rootfs
               run: |
                   mkdir -p "$PWD/artifacts"
-                  chmod +x unypkg-root-3-grow-timber.bash
+                  chmod +x unypkg-root-3-grow-trunk.bash
                   sudo env \
                     UNY_AUTO_PAT="$UNY_AUTO_PAT" \
                     GH_TOKEN="$GH_TOKEN" \
@@ -71,17 +71,17 @@ jobs:
                     UNY_UNYPKG_REF="${{ inputs.unypkg_ref }}" \
                     UNY_TREE_DIR="$PWD/_tree" \
                     UNY_UPGRADE_PACKAGES="${{ inputs.upgrade_packages && 'yes' || 'no' }}" \
-                    UNY_TIMBER_FRUITS="${{ inputs.timber_fruits }}" \
+                    UNY_TRUNK_FRUITS="${{ inputs.trunk_fruits }}" \
                     UNY_RELEASE_PREFIX="${{ inputs.release_prefix }}" \
                     UNY_PUBLISH_RELEASE="${{ inputs.publish_release && 'yes' || 'no' }}" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
-                    ./unypkg-root-3-grow-timber.bash
+                    ./unypkg-root-3-grow-trunk.bash
 
-            - name: Upload timber artifacts
+            - name: Upload trunk artifacts
               if: ${{ always() }}
               uses: actions/upload-artifact@v7
               with:
-                  name: timber-outputs
+                  name: trunk-outputs
                   path: artifacts/*
                   compression-level: 0
                   retention-days: 14

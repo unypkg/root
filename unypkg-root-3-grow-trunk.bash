@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Refresh a sapling/base rootfs with updated toolchain/core fruits from harvest/fruits.idx
-# and optional common build-tool fruits, producing a new timber (or base-test) release.
+# and optional common build-tool fruits, producing a new trunk (or base-test) release.
 
 if [[ $EUID -gt 0 ]]; then
     echo "Not root, exiting..." >&2
@@ -19,8 +19,8 @@ export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
 export UNY_PUBLISH_RELEASE="${UNY_PUBLISH_RELEASE:-yes}"
 export UNY_UPGRADE_PACKAGES="${UNY_UPGRADE_PACKAGES:-yes}"
-export UNY_TIMBER_FRUITS="${UNY_TIMBER_FRUITS:-m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev}"
-export UNY_RELEASE_PREFIX="${UNY_RELEASE_PREFIX:-timber}"
+export UNY_TRUNK_FRUITS="${UNY_TRUNK_FRUITS:-m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev}"
+export UNY_RELEASE_PREFIX="${UNY_RELEASE_PREFIX:-trunk}"
 
 if [[ -f UNY_AUTO_PAT ]]; then
     UNY_AUTO_PAT="$(cat UNY_AUTO_PAT)"
@@ -93,7 +93,7 @@ source /uny/git/tree/tend/pollinate.sh
 
 cp -L /etc/resolv.conf /uny/etc/resolv.conf 2>/dev/null || true
 
-# 3. Upgrade toolchain/core packages and install timber fruits (run on host so wget/curl & CA certs are available)
+# 3. Upgrade toolchain/core packages and install trunk fruits (run on host so wget/curl & CA certs are available)
 export UNY_AUTO_PAT="${UNY_AUTO_PAT:-}"
 export GH_TOKEN="${GH_TOKEN:-}"
 export UNY_TREE_REPO="${UNY_TREE_REPO:-unypkg/tree}"
@@ -105,10 +105,10 @@ if [[ "${UNY_UPGRADE_PACKAGES:-yes}" == "yes" ]]; then
     /uny/pkg/unypkg/bin/unyp upgrade || true
 fi
 
-if [[ -n "${UNY_TIMBER_FRUITS:-}" ]]; then
-    echo ">>> Installing timber fruits: ${UNY_TIMBER_FRUITS}"
+if [[ -n "${UNY_TRUNK_FRUITS:-}" ]]; then
+    echo ">>> Installing trunk fruits: ${UNY_TRUNK_FRUITS}"
     # shellcheck disable=SC2086
-    /uny/pkg/unypkg/bin/unyp install ${UNY_TIMBER_FRUITS}
+    /uny/pkg/unypkg/bin/unyp install ${UNY_TRUNK_FRUITS}
 fi
 
 # 4. Materialize updated generation & verify
