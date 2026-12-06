@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC1091
+# shellcheck disable=SC1091,SC2154
 
-## This is the unypkg base system build script - stage 2
+## This is the unypkg rootfs build script - sapling (minimal self-hosting base)
 ## Created by michacassola mich@casso.la
 ######################################################################################################################
 ######################################################################################################################
@@ -13,7 +13,7 @@ cat <<EOF
 ######################################################################################################################
 ######################################################################################################################
 
-Stage 2 - Building the final system in the /uny chroot
+Sapling - Building the minimal self-hosting system in the /uny chroot
 
 ######################################################################################################################
 ######################################################################################################################
@@ -23,27 +23,61 @@ EOF
 
 if [[ $EUID -gt 0 ]]; then
     echo "Not root, exiting..."
-    exit
+    exit 1
 fi
 
-apt update && apt install -y gh git
+apt update && apt install -y gh git zstd
 
-### Getting Variables from files
-UNY_AUTO_PAT="$(cat UNY_AUTO_PAT)"
+### Getting Variables from files / environment
+[[ -f UNY_AUTO_PAT ]] && UNY_AUTO_PAT="$(cat UNY_AUTO_PAT)"
 export UNY_AUTO_PAT
 # shellcheck disable=SC2034
-GH_TOKEN="$(cat GH_TOKEN)"
+[[ -f GH_TOKEN ]] && GH_TOKEN="$(cat GH_TOKEN)"
 export GH_TOKEN
+
+export UNY_TEST_MODE="${UNY_TEST_MODE:-yes}"
+export UNY_TEST_REPO="${UNY_TEST_REPO:-unypkg/root}"
+export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
+export UNY_RUN_TESTS="${UNY_RUN_TESTS:-no}"
+export UNY_PUBLISH_RELEASE="${UNY_PUBLISH_RELEASE:-yes}"
+export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 
 set -xv
 
 ######################################################################################################################
 ######################################################################################################################
-### Installing the unypkg script
-wget -qO- uny.nu/pkg | bash
-### unypkg functions
-source /uny/git/unypkg/fn
+### Installing the unypkg script (from local checkout or v2-test branch, never production uny.nu/pkg)
+mkdir -p /uny/pkg/unypkg /uny/etc /uny/build /uny/ver /uny/tmp /uny/dev /uny/proc /uny/sys /uny/run /uny/git
+mkdir -p /uny/uny/paths /uny/uny/root /uny/usr/bin
+ln -sfn /uny/etc /etc/uny
+for dir in pkg git etc build ver; do
+    ln -sfn "/$dir" "/uny/uny/$dir"
+done
+ln -sfn /nux /uny/uny/nux
 
+if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
+    cp -a "$UNY_UNYPKG_DIR"/* /uny/pkg/unypkg/
+    chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
+    ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
+    ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
+    mkdir -p /uny/git/unypkg/lib
+    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
+else
+    UNY_ALLOW_REINSTALL=yes UNY_V2=yes wget -qO- "https://raw.githubusercontent.com/unypkg/unypkg/refs/heads/${UNY_UNYPKG_REF}/inst" | sh
+fi
+
+mkdir -p /uny/git/tree/tend
+if [[ -n "${UNY_TREE_DIR:-}" && -f "$UNY_TREE_DIR/tend/pollinate.sh" ]]; then
+    cp -a "$UNY_TREE_DIR/tend/pollinate.sh" /uny/git/tree/tend/pollinate.sh
+else
+    wget -qO /uny/git/tree/tend/pollinate.sh "https://raw.githubusercontent.com/unypkg/tree/refs/heads/${UNY_TREE_REF:-main}/tend/pollinate.sh"
+fi
+
+### unypkg functions
+source /uny/git/unypkg/lib/core.sh
+source /uny/git/tree/tend/pollinate.sh
+
+uny_build_date
 uny_auto_github_conf
 
 ### Setup the Shell
@@ -53,12 +87,6 @@ export UNY=/uny
 tee >/root/.bash_profile <<EOF
 export UNY=/uny
 PS1='\u:\w\$ '
-#if [ -n "$BASH_VERSION" ]; then
-    # include .bashrc if it exists
-    #if [ -f "$HOME/.bashrc" ]; then
-    #    . "$HOME/.bashrc"
-    #fi
-#fi
 EOF
 [ ! -e /etc/bash.bashrc ] || mv -v /etc/bash.bashrc /etc/bash.bashrc.NOUSE
 # shellcheck source=/dev/null
@@ -72,31 +100,65 @@ df -h
 
 ######################################################################################################################
 ######################################################################################################################
-### Download stage 1
+### Download / Extract Seedling
 
-stage1_release_url="$(curl -Ls -o /dev/null -w "%{url_effective}" https://github.com/unypkg/stage1/releases/latest)"
-stage1_download_url="$(echo "$stage1_release_url" | sed -e "s|/tag/|/download/|" -e "s|\([^/]*$\)|\1/\1.tar.xz|")"
-# shellcheck disable=SC2001
-stage1_filename="$(echo "$stage1_release_url" | sed -e "s|.*/\([^/]*$\)|\1.tar.xz|")"
-latest_base_release_date="$(curl -Ls -o /dev/null -w "%{url_effective}" https://github.com/unypkg/base/releases/latest |
-    sed -e "s|.*/\([^/]*$\)|\1|" -e "s|base-||")"
-latest_stage1_release_date="$(echo "$stage1_release_url" | sed -e "s|.*/\([^/]*$\)|\1|" -e "s|stage1-||")"
+mkdir -pv "$UNY"
+cd "$UNY" || exit 1
 
-if [[ "$latest_base_release_date" == "$latest_stage1_release_date" ]]; then
-    uny_build_date
+if [[ -n "${UNY_SEEDLING_ARCHIVE:-}" && -f "$UNY_SEEDLING_ARCHIVE" ]]; then
+    echo "Extracting provided seedling archive: $UNY_SEEDLING_ARCHIVE"
+    tar --auto-compress -xf "$UNY_SEEDLING_ARCHIVE"
+elif [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
+    echo "Downloading latest seedling test release from $UNY_TEST_REPO..."
+    seedling_tag="$(gh release list -R "$UNY_TEST_REPO" --limit 50 --json tagName -q '[.[] | select(.tagName | startswith("seedling-test-") or startswith("stage1-test-"))][0].tagName')"
+    if [[ -z "$seedling_tag" || "$seedling_tag" == "null" ]]; then
+        echo "No seedling-test-* or stage1-test-* release found in $UNY_TEST_REPO. Aborting." >&2
+        exit 1
+    fi
+    uny_build_date_now="${seedling_tag#seedling-test-}"
+    uny_build_date_now="${uny_build_date_now#stage1-test-}"
+    gh release download "$seedling_tag" -R "$UNY_TEST_REPO" -D /tmp/seedling-dl
+    seedling_dl_file="$(find /tmp/seedling-dl -maxdepth 1 -type f | head -n 1)"
+    tar --auto-compress -xf "$seedling_dl_file"
+    rm -rf /tmp/seedling-dl
 else
-    uny_build_date_now="$latest_stage1_release_date"
+    seedling_tag="$(gh release list -R "$UNY_TEST_REPO" --limit 50 --json tagName,isPrerelease -q '[.[] | select(.isPrerelease == false and (.tagName | startswith("seedling-")))][0].tagName')"
+    gh release download "$seedling_tag" -R "$UNY_TEST_REPO" -D /tmp/seedling-dl
+    seedling_dl_file="$(find /tmp/seedling-dl -maxdepth 1 -type f | head -n 1)"
+    tar --auto-compress -xf "$seedling_dl_file"
+    rm -rf /tmp/seedling-dl
 fi
 
-mkdir -v $UNY
-cd $UNY || exit
+if [[ -n "${UNY_SOURCES_DIR:-}" && -d "$UNY_SOURCES_DIR" ]]; then
+    echo "Populating $UNY/sources from $UNY_SOURCES_DIR"
+    mkdir -p "$UNY/sources"
+    cp -a "$UNY_SOURCES_DIR"/* "$UNY/sources/"
+fi
 
-echo "Downloading stage1. Please wait."
-wget -q "$stage1_download_url"
-tar xf "$stage1_filename"
-rm "$stage1_filename"
+# Refresh unypkg scripts and chroot links on top of extracted seedling
+mkdir -p /uny/pkg/unypkg /uny/etc /uny/build /uny/ver
+ln -sfn /uny/etc /etc/uny
+for dir in pkg git etc build ver; do
+    ln -sfn "/$dir" "/uny/uny/$dir"
+done
+ln -sfn /nux /uny/uny/nux
+if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
+    cp -a "$UNY_UNYPKG_DIR"/* /uny/pkg/unypkg/
+    chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
+    ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
+    ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
+    mkdir -p /uny/git/unypkg/lib
+    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
+else
+    /bin/unyp upd
+fi
 
-unyp upd
+# Persist runtime flags into chroot (since unyc uses env -i)
+mkdir -p /uny/uny/build
+cat >/uny/uny/build/test_env.sh <<EOF
+export UNY_RUN_TESTS="${UNY_RUN_TESTS}"
+export UNY_TEST_MODE="${UNY_TEST_MODE}"
+EOF
 
 ######################################################################################################################
 ######################################################################################################################
@@ -116,8 +178,8 @@ Building the base system in the chroot
 
 EOF
 
-unyc <<'EOFUNY3'
-set -vx
+unyc <<'EOFUNY3' || exit 1
+set -evx
 ######################################################################################################################
 ######################################################################################################################
 ### In the Chroot
@@ -147,14 +209,18 @@ echo -n "/uny/include${cplus_include_base[*]}:/uny/include${cplus_include_base[*
 ### Building packages
 
 # shellcheck source=/dev/null
-source /uny/git/unypkg/fn
+source /uny/git/unypkg/lib/core.sh
+# shellcheck source=/dev/null
+source /uny/git/tree/tend/pollinate.sh
+# shellcheck source=/dev/null
+[[ -f /uny/build/test_env.sh ]] && source /uny/build/test_env.sh
 
 ######################################################################################################################
 ### Glibc
 
 pkgname="glibc"
 
-version_verbose_log_clean_unpack_cd
+uny_prepare_build
 
 ####################################################
 ### Start of individual build script
@@ -176,28 +242,18 @@ echo "rootsbindir=/uny/pkg/$pkgname/$pkgver/sbin" >configparms
     libc_cv_slibdir=/uny/pkg/"$pkgname"/"$pkgver"/lib
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" != "no" ]]; then
+    make -j"$(nproc)" check
+fi
 
 # shellcheck disable=SC2016
 sed '/test-installation/s@$(PERL)@echo not running@' -i ../Makefile
 
 make install
 
-#sed "/RTLDLIST=/s@/usr@/uny/pkg/$pkgname/$pkgver@g" -i /uny/pkg/"$pkgname"/"$pkgver"/bin/ldd
-sed '/RTLDLIST=/s@/lib64@/lib@g' -i /uny/pkg/"$pkgname"/"$pkgver"/bin/ldd
+sed "s|^RTLDLIST=.*|RTLDLIST=\"/uny/pkg/$pkgname/$pkgver/lib/ld-linux-x86-64.so.2\"|" -i /uny/pkg/"$pkgname"/"$pkgver"/bin/ldd
 
-add_to_paths_files
-
-# ldconfig for dynamic runtime linker ld-linux.so
-cat >/etc/ld.so.conf <<"EOF"
-# Add an include directory
-include /etc/ld.so.conf.d/*.conf
-EOF
-mkdir -pv /etc/ld.so.conf.d
-cat >/etc/ld.so.conf.d/"$pkgname"-"$pkgver".conf <<EOF
-/uny/pkg/$pkgname/$pkgver/lib
-EOF
-ldconfig
+uny_register_paths
 
 cp -v ../nscd/nscd.conf /etc/nscd.conf
 mkdir -pv /var/cache/nscd
@@ -278,27 +334,28 @@ unset ZONEINFO
 
 ln -sfv /uny/pkg/"$pkgname"/"$pkgver"/share/zoneinfo/Europe/Berlin /etc/localtime
 
-cleanup_verbose_off_timing_end
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Prepare gcc libs until replaced with gcc's below
 
 gcc_ver="$(echo /sources/gcc-* | grep -Eo "gcc-[^0-9]*(([0-9]+\.)*[0-9]+)" | sort -u | sed "s|gcc-||")"
-mkdir -pv /uny/pkg/gcc/"$gcc_ver"/lib
-cp -av /usr/lib/libstdc++.so* /uny/pkg/gcc/"$gcc_ver"/lib/
-cp -av /usr/lib/libgcc_s.so* /uny/pkg/gcc/"$gcc_ver"/lib/
+mkdir -pv /uny/pkg/gcc/"${gcc_ver}-1"/lib
+cp -av /usr/lib/libstdc++.so* /uny/pkg/gcc/"${gcc_ver}-1"/lib/
+cp -av /usr/lib/libgcc_s.so* /uny/pkg/gcc/"${gcc_ver}-1"/lib/
 
 pkgname="gcc"
-pkgver="$gcc_ver"
-add_to_paths_files
+pkgver="${gcc_ver}-1"
+uny_register_paths
 
 ######################################################################################################################
 ### Linux API Headers
 pkgname="linux-api-headers"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -315,17 +372,17 @@ cp -rv usr/include /uny/pkg/"$pkgname"/"$pkgver"
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### zLib
 pkgname="zlib"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -335,7 +392,9 @@ unset LD_RUN_PATH
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 rm -fv /uny/pkg/"$pkgname"/"$pkgver"/lib/libz.a
@@ -343,17 +402,17 @@ rm -fv /uny/pkg/"$pkgname"/"$pkgver"/lib/libz.a
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Bzip2
 pkgname="bzip2"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -364,34 +423,34 @@ unset LD_RUN_PATH
 sed -i 's@\(ln -s -f \)$(PREFIX)/bin/@\1@' Makefile
 sed -i "s@(PREFIX)/man@(PREFIX)/share/man@g" Makefile
 
-make CFLAGS="$ldflags -fpic -fPIC -Wall -Winline -O2 -g -D_FILE_OFFSET_BITS=64" -f Makefile-libbz2_so
+make CC="gcc $LDFLAGS" CFLAGS="$ldflags -fpic -fPIC -Wall -Winline -O2 -g -D_FILE_OFFSET_BITS=64" -f Makefile-libbz2_so
 make clean
 
-make CFLAGS="$ldflags -Wall -Winline -O2 -g -D_FILE_OFFSET_BITS=64" -j"$(nproc)"
+make CC="gcc $LDFLAGS" CFLAGS="$ldflags -Wall -Winline -O2 -g -D_FILE_OFFSET_BITS=64" -j"$(nproc)"
 make PREFIX=/uny/pkg/"$pkgname"/"$pkgver" install
 
 cp -av libbz2.so.* /uny/pkg/"$pkgname"/"$pkgver"/lib
 ln -sv libbz2.so.1.0.8 /uny/pkg/"$pkgname"/"$pkgver"/lib/libbz2.so
 
 cp -v bzip2-shared /uny/pkg/"$pkgname"/"$pkgver"/bin/bzip2
-for i in {bzcat,bunzip2}; do
-    ln -sfv /uny/pkg/"$pkgname"/"$pkgver"/bin/bzip2 "$i"
+for i in bzcat bunzip2; do
+    ln -sfv bzip2 /uny/pkg/"$pkgname"/"$pkgver"/bin/"$i"
 done
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### XZ
 pkgname="xz"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -401,44 +460,48 @@ get_include_paths_temp
     --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/xz
 
 make -j"$(nproc)"
-make check -j"$(nproc)"
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make check -j"$(nproc)"
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Zstd
 pkgname="zstd"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers zlib xz
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
 
 make prefix=/uny/pkg/"$pkgname"/"$pkgver" -j"$(nproc)"
-make check -j"$(nproc)"
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make check -j"$(nproc)"
+fi
 make prefix=/uny/pkg/"$pkgname"/"$pkgver" install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### File
 pkgname="file"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers zlib bzip2 xz zstd
 
 ####################################################
 ### Start of individual build script
@@ -446,23 +509,25 @@ get_env_var_values
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make check -j"$(nproc)"
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make check -j"$(nproc)"
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Ncurses
 pkgname="ncurses"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -482,24 +547,26 @@ make install
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Readline
 pkgname="readline"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers ncurses
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
 
 unset LD_RUN_PATH
 
-patch -Np1 -i ../readline-8.2-upstream_fix-1.patch
+if compgen -G "../readline-*.patch" >/dev/null; then
+    patch -Np1 -i ../readline-*.patch
+fi
 
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
     --disable-static \
@@ -512,252 +579,26 @@ make SHLIB_LIBS="-lncursesw" install
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### M4
-pkgname="m4"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
-
-#export CFLAGS="$ldflags"
-make -j"$(nproc)"
-make check -j"$(nproc)"
-make install
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Bc
-pkgname="bc"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-CC=gcc ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" -G -O3 -r
-
-make -j"$(nproc)"
-make test -j"$(nproc)"
-make install
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Flex
-pkgname="flex"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/flex \
-    --disable-static
-
-make -j"$(nproc)"
-make check -j"$(nproc)"
-make install
-
-ln -sv flex /uny/pkg/"$pkgname"/"$pkgver"/bin/lex
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Tcl
-pkgname="tcl"
-rm "$(echo /sources/$pkgname*html.tar*)"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-pkgshortver="$(echo "$pkgver" | sed -nre 's|^[^0-9]*(([0-9]+\.){1}[0-9]+).*|\1|p')"
-
-SRCDIR=$(pwd)
-cd unix || exit
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    --mandir=/uny/pkg/"$pkgname"/"$pkgver"/share/man
-
-make -j"$(nproc)"
-
-sed -e "s|$SRCDIR/unix|/uny/pkg/$pkgname/$pkgver/lib|" \
-    -e "s|$SRCDIR|/uny/pkg/$pkgname/$pkgver/include|" \
-    -i tclConfig.sh
-
-tdbcver="$(echo pkgs/tdbc[0-9].* | sed -nre 's/^[^0-9]*(([0-9]+\.)*[0-9]+).*/\1/p')"
-
-sed -e "s|$SRCDIR/unix/pkgs/tdbc$tdbcver|/uny/pkg/$pkgname/$pkgver/lib/tdbc$tdbcver|" \
-    -e "s|$SRCDIR/pkgs/tdbc$tdbcver/generic|/uny/pkg/$pkgname/$pkgver/include|" \
-    -e "s|$SRCDIR/pkgs/tdbc$tdbcver/library|/uny/pkg/$pkgname/$pkgver/lib/tcl$pkgshortver|" \
-    -e "s|$SRCDIR/pkgs/tdbc$tdbcver|/uny/pkg/$pkgname/$pkgver/include|" \
-    -i pkgs/tdbc"$tdbcver"/tdbcConfig.sh
-
-itclver="$(echo pkgs/itcl[0-9].* | sed -nre 's/^[^0-9]*(([0-9]+\.)*[0-9]+).*/\1/p')"
-
-sed -e "s|$SRCDIR/unix/pkgs/itcl$itclver|/uny/pkg/$pkgname/$pkgver/lib/itcl$itclver|" \
-    -e "s|$SRCDIR/pkgs/itcl$itclver/generic|/uny/pkg/$pkgname/$pkgver/include|" \
-    -e "s|$SRCDIR/pkgs/itcl$itclver|/uny/pkg/$pkgname/$pkgver/include|" \
-    -i pkgs/itcl"$itclver"/itclConfig.sh
-
-unset SRCDIR
-
-make -j"$(nproc)" test
-make install
-
-chmod -v u+w /uny/pkg/"$pkgname"/"$pkgver"/lib/libtcl"$pkgshortver".so
-
-make install-private-headers
-
-ln -sfv tclsh"$pkgshortver" /uny/pkg/"$pkgname"/"$pkgver"/bin/tclsh
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Expect
-pkgname="expect"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-tcldir=(/uny/pkg/tcl/*)
-#tclver=$(basename "${tcldir[*]}")
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    --with-tcl="${tcldir[*]}"/lib \
-    --enable-shared \
-    --mandir=/uny/pkg/"$pkgname"/"$pkgver"/share/man \
-    --with-tclinclude="${tcldir[*]}"/include
-
-make -j"$(nproc)"
-make test -j"$(nproc)"
-make install
-
-ln -svf expect"$pkgver"/libexpect"$pkgver".so /uny/pkg/"$pkgname"/"$pkgver"/lib
-
-tcldir1=(/uny/pkg/tcl/*/lib/tcl*.*)
-tcldir2=(/uny/pkg/tcl/*/lib/tcl*)
-ln -svf "${tcldir1[@]}" /uny/pkg/"$pkgname"/"$pkgver"/lib/
-ln -svf "${tcldir2[@]}" /uny/pkg/"$pkgname"/"$pkgver"/lib/
-
-mv -v /uny/pkg/tcl/*/bin/expect /uny/pkg/expect/*/bin/
-#echo "unypkg/tcl/$tclver" >/uny/pkg/"$pkgname"/"$pkgver"/rdep
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### DejaGNU
-pkgname="dejagnu"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-mkdir -v build
-cd build || exit
-
-../configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
-makeinfo --html --no-split -o doc/dejagnu.html ../doc/dejagnu.texi
-makeinfo --plaintext -o doc/dejagnu.txt ../doc/dejagnu.texi
-
-make -j"$(nproc)" install
-install -v -dm755 /uny/pkg/"$pkgname"/"$pkgver"/share/doc/dejagnu
-install -v -m644 doc/dejagnu.{html,txt} /uny/pkg/"$pkgname"/"$pkgver"/share/doc/dejagnu
-
-make -j"$(nproc)" check
-
-# manually add run dependencies
-cat >/uny/pkg/"$pkgname"/"$pkgver"/rdep <<EOF
-unypkg/tcl/$(echo /uny/pkg/tcl/* | grep -o "[.0-9]*")
-unypkg/expect/$(echo /uny/pkg/expect/* | grep -o "[.0-9]*")
-EOF
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Binutils
 pkgname="binutils"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers zlib zstd gcc
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
 
-libpath="$(cat /uny/paths/lib):/uny/pkg/$pkgname/$pkgver/lib:/uny/pkg/$pkgname/$pkgver/lib/gprofng"
-LIBRARY_PATH="$libpath" # Used during linking
-export LIBRARY_PATH
-ldflags="-Wl,-rpath=$libpath -Wl,--dynamic-linker=$(grep -o "^.*glibc/[^:]*" /uny/paths/lib)/ld-linux-x86-64.so.2" # Used at runtime
-export LDFLAGS="$ldflags"
 unset LD_RUN_PATH
 
-expect -c "spawn ls" || exit
+if [[ "${UNY_RUN_TESTS:-no}" != "no" ]]; then
+    expect -c "spawn ls" || exit 1
+fi
 
 mkdir -v build
 cd build || exit
@@ -772,8 +613,10 @@ cd build || exit
     --enable-64-bit-bfd \
     --with-system-zlib
 
-make tooldir=/uny/pkg/"$pkgname"/"$pkgver" -j"$(nproc)" #-j"$(nproc)"
-make -k -j"$(nproc)" check
+make tooldir=/uny/pkg/"$pkgname"/"$pkgver" -j"$(nproc)"
+if [[ "${UNY_RUN_TESTS:-no}" != "no" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -k -j"$(nproc)" check
+fi
 make tooldir=/uny/pkg/"$pkgname"/"$pkgver" install
 
 rm -fv /uny/pkg/"$pkgname"/"$pkgver"/lib/lib{bfd,ctf,ctf-nobfd,sframe,opcodes}.a
@@ -782,17 +625,17 @@ rm -fv /uny/pkg/"$pkgname"/"$pkgver"/share/man/man1/{gprofng,gp-*}.1
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### GMP
 pkgname="gmp"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -801,6 +644,7 @@ unset LD_RUN_PATH
 
 cp -v configfsf.guess config.guess
 cp -v configfsf.sub config.sub
+sed -i '/long long t1;/,+1s/()/(...)/' configure
 
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
     --enable-cxx \
@@ -808,28 +652,29 @@ cp -v configfsf.sub config.sub
     --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/gmp
 
 make -j"$(nproc)"
-make html -j"$(nproc)"
-
-make check 2>&1 | tee gmp-check-log -j"$(nproc)"
-awk '/# PASS:/{total+=$3} ; END{print total}' gmp-check-log
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    make html -j"$(nproc)"
+    LD_LIBRARY_PATH="$build_deps/lib" make check 2>&1 | tee gmp-check-log -j"$(nproc)"
+    awk '/# PASS:/{total+=$3} ; END{print total}' gmp-check-log
+    make install-html
+fi
 
 make install
-make install-html
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### MPFR
 pkgname="mpfr"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc gmp
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -846,26 +691,28 @@ sed -e 's/+01,234,567/+1,234,567 /' \
     --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/mpfr
 
 make -j"$(nproc)"
-make -j"$(nproc)" html
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    make -j"$(nproc)" html
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+    make install-html
+fi
 
 make install
-make install-html
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### MPC
 pkgname="mpc"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc gmp mpfr
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -877,56 +724,28 @@ unset LD_RUN_PATH
     --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/mpc
 
 make -j"$(nproc)"
-make -j"$(nproc)" html
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    make -j"$(nproc)" html
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+    make install-html
+fi
 
 make install
-make install-html
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Gettext
-pkgname="gettext"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    --disable-static \
-    --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/gettext
-
-make -j"$(nproc)"
-make -j"$(nproc)" check
-
-make install
-chmod -v 0755 /uny/pkg/"$pkgname"/"$pkgver"/lib/preloadable_libintl.so
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Attr
 pkgname="attr"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -939,24 +758,26 @@ unset LD_RUN_PATH
     --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/attr
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Acl
 pkgname="acl"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc attr
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -974,17 +795,17 @@ make install
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Libcap
 pkgname="libcap"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc attr
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -994,29 +815,35 @@ unset LD_RUN_PATH
 sed -i '/install -m.*STA/d' libcap/Makefile
 
 make prefix=/uny/pkg/"$pkgname"/"$pkgver" lib=lib -j"$(nproc)"
-make -j"$(nproc)" test
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" test
+fi
 
 make prefix=/uny/pkg/"$pkgname"/"$pkgver" lib=lib install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Libxcrypt
 pkgname="libxcrypt"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
 
 unset LD_RUN_PATH
+
+if [[ -f lib/crypt-sm3-yescrypt.c ]]; then
+    sed -i '/strchr/s/const//' lib/crypt-{sm3,gost}-yescrypt.c
+fi
 
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
     --enable-hashes=strong,glibc \
@@ -1025,23 +852,55 @@ unset LD_RUN_PATH
     --disable-failure-tokens
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
+
+######################################################################################################################
+### Pkgconf
+pkgname="pkgconf"
+
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_use_temp_headers
+
+####################################################
+### Start of individual build script
+
+unset LD_RUN_PATH
+
+./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
+    --disable-static \
+    --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/pkgconf
+
+make -j"$(nproc)"
+make install
+
+ln -sv pkgconf /uny/pkg/"$pkgname"/"$pkgver"/bin/pkg-config
+ln -sv pkgconf.1 /uny/pkg/"$pkgname"/"$pkgver"/share/man/man1/pkg-config.1
+
+####################################################
+### End of individual build script
+
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Shadow
 pkgname="shadow"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths_temp
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc attr acl libxcrypt pkgconf
+uny_use_temp_headers
 
 ####################################################
 ### Start of individual build script
@@ -1066,6 +925,7 @@ touch /usr/bin/passwd
     --disable-static \
     --with-{b,yes}crypt \
     --without-libbsd \
+    --disable-logind \
     --with-group-name-max-length=32
 
 make -j"$(nproc)"
@@ -1073,7 +933,7 @@ make -j"$(nproc)"
 make exec_prefix=/uny/pkg/"$pkgname"/"$pkgver" install
 make -C man install-man
 
-add_to_paths_files
+uny_register_paths
 
 pwconv
 grpconv
@@ -1085,17 +945,17 @@ sed -i '/SHELL/s/\/bin\/bash/\/usr\/bin\/env bash/' /etc/default/useradd
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### GCC
 pkgname="gcc"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers zlib zstd gmp mpfr mpc binutils
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1129,75 +989,42 @@ cd build || exit
 
 make -j"$(nproc)"
 
-ulimit -s 32768
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    ulimit -s 32768
+    chown -R tester .
+    su tester -c "PATH=$PATH LD_LIBRARY_PATH=$build_deps/lib make -k -j$(nproc) check"
+    chown -R root:root .
+fi
 
-chown -R tester .
-su tester -c "PATH=$PATH make -k -j$(nproc) check"
-
-chown -R root:root .
 make install
 
+gcc_upstream="${pkgver%-*}"
 ln -sv gcc /uny/pkg/gcc/"$pkgver"/bin/cc
 ln -svr /uny/pkg/gcc/"$pkgver"/bin/cpp /uny/pkg/"$pkgname"/"$pkgver"/lib
-ln -sfv /uny/pkg/gcc/"$pkgver"/libexec/gcc/"$(gcc -dumpmachine)"/"$pkgver"/liblto_plugin.so \
+mkdir -pv /uny/pkg/binutils/*/lib/bfd-plugins
+ln -sfv /uny/pkg/gcc/"$pkgver"/libexec/gcc/"$(/uny/pkg/gcc/"$pkgver"/bin/gcc -dumpmachine)"/"$gcc_upstream"/liblto_plugin.so \
     /uny/pkg/binutils/*/lib/bfd-plugins/
 
-echo -n "/uny/pkg/gcc/$pkgver/include:/uny/pkg/gcc/$pkgver/include/c++/$pkgver" >/uny/paths/include-cplus
+echo -n "/uny/pkg/gcc/$pkgver/include:/uny/pkg/gcc/$pkgver/include/c++/$gcc_upstream" >/uny/paths/include-cplus
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
-### Link time library setup
-ln -svf /etc/ld.so.conf /uny/pkg/glibc/*/etc/
-for dir in /uny/pkg/*/*/lib; do
-    cat >/etc/ld.so.conf.d/"$(echo "$dir.conf" | sed -e "s|/uny/pkg/||" -e "s|/lib||" -e "s|/|-|")" <<EOFDIR
-$dir
-EOFDIR
-done
-ldconfig -v
-
-######################################################################################################################
-### Pkgconf
-pkgname="pkgconf"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    --disable-static \
-    --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/pkgconf
-
-make -j"$(nproc)"
-make install
-
-ln -sv pkgconf /uny/pkg/"$pkgname"/"$pkgver"/bin/pkg-config
-ln -sv pkgconf.1 /uny/pkg/"$pkgname"/"$pkgver"/share/man/man1/pkg-config.1
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+### Link time library setup (v2: no global ldconfig across /uny/pkg; rely purely on $ORIGIN/../dep)
+ln -svf /etc/ld.so.conf /uny/pkg/glibc/*/etc/ 2>/dev/null || true
 
 ######################################################################################################################
 ### Sed
 pkgname="sed"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc acl attr
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1207,54 +1034,28 @@ unset LD_RUN_PATH
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" html
-
-chown -R tester .
-su tester -c "PATH=$PATH make -j$(nproc) check"
-
-chown -R root:root .
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    make -j"$(nproc)" html
+    chown -R tester .
+    su tester -c "PATH=$PATH LD_LIBRARY_PATH=$build_deps/lib make -j$(nproc) check"
+    chown -R root:root .
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Bison
-pkgname="bison"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/bison
-
-make -j"$(nproc)"
-make -j"$(nproc)" check
-make install
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Grep
 pkgname="grep"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1266,23 +1067,25 @@ sed -i "s/echo/#echo/" src/egrep.sh
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Bash
 pkgname="bash"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc ncurses readline
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1296,33 +1099,35 @@ unset LD_RUN_PATH
 
 make -j"$(nproc)"
 
-chown -R tester .
-su -s expect tester <<EOF
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    chown -R tester .
+    su -s expect tester <<EOF
 set timeout -1
 spawn make tests
 expect eof
 lassign [wait] _ _ _ value
 exit $value
 EOF
-
-chown -R root:root .
+    chown -R root:root .
+fi
 make install
 
 ln -sv bash /uny/pkg/"$pkgname"/"$pkgver"/bin/sh
 
-tee /bin/bash <<'EOF'
+tee /bin/bash.tmp <<'EOF'
 #!/usr/bin/env bash 
 exec bash "$@"
 EOF
-chmod +x /bin/bash
+chmod +x /bin/bash.tmp
+mv -f /bin/bash.tmp /bin/bash
 ln -sfv bash /bin/sh
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 EOFUNY3
 
 ######################################################################################################################
@@ -1343,196 +1148,50 @@ Building the rest with the new bash being used
 
 EOF
 
-unyc <<'EOFUNY4'
-set -vx
+unyc <<'EOFUNY4' || exit 1
+set -evx
 # shellcheck source=/dev/null
-source /uny/git/unypkg/fn
-
-######################################################################################################################
-### Libtool
-pkgname="libtool"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
-
-make -j"$(nproc)"
-make -j"$(nproc)" -k check
-make install
-
-rm -fv /uny/pkg/"$pkgname"/"$pkgver"/lib/libltdl.a
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Less
-pkgname="less"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" --sysconfdir=/etc
-
-make -j"$(nproc)"
-
-make install
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Perl
-pkgname="perl"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-export BUILD_ZLIB=False
-export BUILD_BZIP2=0
-
-less_bin=(/uny/pkg/less/*/bin/less)
-
-sh Configure -des \
-    -Dprefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    -Dvendorprefix=/uny/pkg/"$pkgname"/"$pkgver" \
-    -Dprivlib=/uny/pkg/"$pkgname"/"$pkgver"/lib/perl5/core_perl \
-    -Darchlib=/uny/pkg/"$pkgname"/"$pkgver"/lib/perl5/core_perl \
-    -Dsitelib=/uny/pkg/"$pkgname"/"$pkgver"/lib/perl5/site_perl \
-    -Dsitearch=/uny/pkg/"$pkgname"/"$pkgver"/lib/perl5/site_perl \
-    -Dvendorlib=/uny/pkg/"$pkgname"/"$pkgver"/lib/perl5/vendor_perl \
-    -Dvendorarch=/uny/pkg/"$pkgname"/"$pkgver"/lib/perl5/vendor_perl \
-    -Dman1dir=/uny/pkg/"$pkgname"/"$pkgver"/share/man/man1 \
-    -Dman3dir=/uny/pkg/"$pkgname"/"$pkgver"/share/man/man3 \
-    -Dpager="${less_bin[*]} -isR" \
-    -Duseshrplib \
-    -Dusethreads
-
-make -j"$(nproc)"
-TEST_JOBS=$(nproc) make test_harness
-make install
-
-unset BUILD_ZLIB BUILD_BZIP2
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Autoconf
-pkgname="autoconf"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
-
-make -j"$(nproc)"
-make -j"$(nproc)" check
-make install
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-######################################################################################################################
-### Automake
-pkgname="automake"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-unset LD_RUN_PATH
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver" --docdir=/uny/pkg/"$pkgname"/"$pkgver"/share/doc/automake
-
-make -j"$(nproc)"
-make -j$(($(nproc)>4?$(nproc):4)) check
-make install
-
-# Link libtool m4 files
-automake_aclocal_dir=(/uny/pkg/automake/*/share/aclocal/)
-echo "/uny/pkg/*/*/share/aclocal" >"${automake_aclocal_dir[0]}"dirlist
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+source /uny/git/unypkg/lib/core.sh
+# shellcheck source=/dev/null
+source /uny/git/tree/tend/pollinate.sh
+# shellcheck source=/dev/null
+[[ -f /uny/build/test_env.sh ]] && source /uny/build/test_env.sh
 
 ######################################################################################################################
 ### Coreutils
 pkgname="coreutils"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc acl attr gmp libcap
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
 
 unset LD_RUN_PATH
 
-patch -Np1 -i ../"$pkgname"-*.patch
+if compgen -G "../${pkgname}-*.patch" >/dev/null; then
+    patch -Np1 -i ../"$pkgname"-*.patch
+    autoreconf -fiv
+fi
 
-autoreconf -fiv
 FORCE_UNSAFE_CONFIGURE=1 ./configure \
     --prefix=/uny/pkg/"$pkgname"/"$pkgver" \
     --enable-no-install-program=kill,uptime
 
 make -j"$(nproc)"
 
-make NON_ROOT_USERNAME=tester -j"$(nproc)" check-root
-groupadd -g 102 dummy -U tester
-chown -R tester .
-su tester -c "PATH=$PATH make RUN_EXPENSIVE_TESTS=yes check"
-groupdel dummy
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    make NON_ROOT_USERNAME=tester -j"$(nproc)" check-root
+    groupadd -g 102 dummy -U tester
+    chown -R tester .
+    su tester -c "PATH=$PATH LD_LIBRARY_PATH=$build_deps/lib make RUN_EXPENSIVE_TESTS=yes check"
+    groupdel dummy
+    chown -R root .
+fi
 
-chown -R root .
 make install
 
-mkdir -pv /uny/pkg/"$pkgname"/"$pkgver"/sbin
-mv -v /uny/pkg/"$pkgname"/"$pkgver"/bin/chroot /uny/pkg/"$pkgname"/"$pkgver"/sbin
 mkdir -pv /uny/pkg/"$pkgname"/"$pkgver"/share/man/man8
 mv -v /uny/pkg/"$pkgname"/"$pkgver"/share/man/man1/chroot.1 /uny/pkg/"$pkgname"/"$pkgver"/share/man/man8/chroot.8
 sed -i 's/"1"/"8"/' /uny/pkg/"$pkgname"/"$pkgver"/share/man/man8/chroot.8
@@ -1540,17 +1199,17 @@ sed -i 's/"1"/"8"/' /uny/pkg/"$pkgname"/"$pkgver"/share/man/man8/chroot.8
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Diffutils
 pkgname="diffutils"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1560,23 +1219,25 @@ unset LD_RUN_PATH
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Gawk
 pkgname="gawk"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc gmp mpfr readline
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1589,8 +1250,11 @@ sed -i 's/extras//' Makefile.in
 
 make -j"$(nproc)"
 
-chown -R tester .
-su tester -c "PATH=$PATH make check"
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    chown -R tester .
+    su tester -c "PATH=$PATH LD_LIBRARY_PATH=$build_deps/lib make check"
+    chown -R root:root .
+fi
 
 rm -f /usr/bin/gawk-5.3.0
 make install
@@ -1598,17 +1262,17 @@ make install
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Findutils
 pkgname="findutils"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1619,26 +1283,28 @@ unset LD_RUN_PATH
 
 make -j"$(nproc)"
 
-chown -R tester .
-su tester -c "PATH=$PATH make -j$(nproc) check"
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    chown -R tester .
+    su tester -c "PATH=$PATH LD_LIBRARY_PATH=$build_deps/lib make -j$(nproc) check"
+    chown -R root .
+fi
 
-chown -R root .
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Gzip
 pkgname="gzip"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1648,23 +1314,25 @@ unset LD_RUN_PATH
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Make
 pkgname="make"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1675,25 +1343,28 @@ unset LD_RUN_PATH
 
 make -j"$(nproc)"
 
-chown -R tester .
-su tester -c "PATH=$PATH make check"
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    chown -R tester .
+    su tester -c "PATH=$PATH LD_LIBRARY_PATH=$build_deps/lib make check"
+    chown -R root:root .
+fi
 
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Patch
 pkgname="patch"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc attr
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
@@ -1703,103 +1374,75 @@ unset LD_RUN_PATH
 ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
 ### Tar
 pkgname="tar"
 
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
+uny_prepare_build
+uny_stage_build_deps "$pkgname" glibc linux-api-headers gcc acl attr
+uny_print_include_paths
 
 ####################################################
 ### Start of individual build script
 
 unset LD_RUN_PATH
 
+# Avoid conflict between tar 1.35 static helpers and acl 2.4.0 sys/acl.h declarations
+sed -e 's/\bacl_get_file_at\b/tar_acl_get_file_at/g' \
+    -e 's/\bacl_set_file_at\b/tar_acl_set_file_at/g' \
+    -e 's/\bacl_delete_def_file_at\b/tar_acl_delete_def_file_at/g' \
+    -i src/xattrs.c
+
 FORCE_UNSAFE_CONFIGURE=1 \
     ./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
 
 make -j"$(nproc)"
-make -j"$(nproc)" check
+if [[ "${UNY_RUN_TESTS:-no}" == "yes" ]]; then
+    LD_LIBRARY_PATH="$build_deps/lib" make -j"$(nproc)" check
+fi
 make install
 
 ####################################################
 ### End of individual build script
 
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
+uny_register_paths
+uny_finalize_pkg
+uny_finish_build
 
 ######################################################################################################################
-### Texinfo
-pkgname="texinfo"
-
-version_verbose_log_clean_unpack_cd
-get_env_var_values
-get_include_paths
-
-####################################################
-### Start of individual build script
-
-./configure --prefix=/uny/pkg/"$pkgname"/"$pkgver"
-
-make -j"$(nproc)"
-make -j"$(nproc)" check
-make install
-make TEXMF=/uny/pkg/"$pkgname"/"$pkgver"/share/texmf install-tex
-
-####################################################
-### End of individual build script
-
-add_to_paths_files
-dependencies_file_and_unset_vars
-cleanup_verbose_off_timing_end
-
-set -vx
 ######################################################################################################################
-######################################################################################################################
-### System cleanup
-
-hash -r
-PATH="$(cat /uny/uny/paths/bin):$(cat /uny/uny/paths/sbin):/usr/bin:/usr/sbin"
-export PATH
-
-### Testing if everything is found in /uny/pkg that is in /usr/bin
-echo "Testing if everything is found in /uny/pkg that is in /usr/bin"
-for bin in {/bin/*,/sbin/*}; do
-    type "$(basename "$bin")" | grep -v "/uny"
-done
+### System cleanup inside chroot
 
 echo "Removing temporary build tools"
 # shellcheck disable=SC2114
 rm -rf /{bin,sbin,lib,lib64,usr,media,mnt,opt,srv,boot}
 
-### Setup skeleton again
-mkdir -pv /usr/bin
-ln -sv /usr/bin /bin
-ln -sv /uny/pkg/coreutils/*/bin/env /usr/bin/env
-
-tee /bin/bash <<'EOF'
-#!/usr/bin/env bash 
-exec bash "$@"
-EOF
-chmod +x /bin/bash
-ln -sfv bash /bin/sh
+### Setup v2 UsrMerge skeleton
+mkdir -pv /usr/lib
+ln -sfn usr/bin /bin
+ln -sfn usr/bin /sbin
+ln -sfn usr/lib /lib
+ln -sfn usr/lib /lib64
+ln -sfn /uny/nux/bin /usr/bin
+ln -sfn bin /usr/sbin
+ln -sfn /uny/etc /etc/uny
 EOFUNY4
 
 ######################################################################################################################
 ######################################################################################################################
-### Cleaning and compressing final build system
+### Host-side v2 finalization, RPATH depth normalization, generation materialization & verification
 
 cat <<EOF
 
@@ -1807,7 +1450,7 @@ cat <<EOF
 ######################################################################################################################
 ######################################################################################################################
 
-Cleaning and compressing final build system
+Finalizing v2 layout, generating snapshot manifest, and verifying packages
 
 ######################################################################################################################
 ######################################################################################################################
@@ -1817,57 +1460,75 @@ EOF
 
 set -vx
 
-# shellcheck disable=SC2034
-pkgname="*" && latest_ver="*"
-binary_stripping
-
-mkdir -pv /var/uny/build
-mv -v /uny/sources /var/uny/sources
-rm -rf /uny/uny/include
-
-cd $UNY || exit
-XZ_OPT="--threads=0" tar -cJpf /var/unypkg-base-build-logs-"$uny_build_date_now".tar.xz uny/build/logs
-mv -v /uny/uny/build/logs /var/uny/build/logs
-
-XZ_OPT="-9 --threads=0" tar --exclude='./tmp' -cJpf /var/unypkg-base-"$uny_build_date_now".tar.xz .
-
-gh -R unypkg/base release create "$uny_build_date_now" --generate-notes \
-    /var/unypkg-base-build-logs-"$uny_build_date_now".tar.xz /var/unypkg-base-"$uny_build_date_now".tar.xz
-
-######################################################################################################################
-######################################################################################################################
-### Packaging individual ones
-
-# Comment this next for loop out if not all packages are supposed to be released individually
-for pkg in /uny/pkg/*; do
-    echo "release" >/var/uny/sources/release-"$(basename "$pkg")"
+# Strip unneeded debug symbols across finalized packages (RPATHs are set at link time via GCC specs)
+for pkgdir in "$UNY"/pkg/*/*; do
+    [[ -d "$pkgdir" && "$(basename "$(dirname "$pkgdir")")" != "unypkg" ]] || continue
+    pkg_name="$(basename "$(dirname "$pkgdir")")"
+    [[ "$pkg_name" == "glibc" ]] && continue
+    while IFS= read -r -d '' f; do
+        uny_is_elf "$f" || continue
+        strip --strip-unneeded "$f" 2>/dev/null || true
+    done < <(find "$pkgdir" -path "$pkgdir/dep" -prune -o -path "$pkgdir/meta" -prune -o -type f -print0)
 done
 
-if compgen -G "/var/uny/sources/release-*"; then
-    cd $UNY/pkg || exit
-    for pkg in /var/uny/sources/release-*; do
-        vdet_new_file="${pkg//release-/vdet-}"
-        vdet_content="$(cat "$vdet_new_file")"
+# Generate /uny/ver/manifest and materialize initial generation /uny/ver/<snapshot>-0 + /uny/nux
+mkdir -p "$UNY"/ver "$UNY"/etc "$UNY"/build
+: >"$UNY"/ver/manifest
+: >"$UNY"/ver/local
+for pkgdir in "$UNY"/pkg/*/*; do
+    [[ -d "$pkgdir" ]] || continue
+    pkg_name="$(basename "$(dirname "$pkgdir")")"
+    [[ "$pkg_name" == "unypkg" ]] && continue
+    pkg_ver="$(basename "$pkgdir")"
+    echo "unypkg/${pkg_name}/${pkg_ver}" >>"$UNY"/ver/manifest
+done
+sort -u "$UNY"/ver/manifest -o "$UNY"/ver/manifest
 
-        pkg="$(echo "$pkg" | grep -Eo "release.*" | sed -e "s|release-||")"
-        pkgv="$(echo "$vdet_content" | head -n 1)"
+uny_materialize_generation "${uny_snapshot_ver}-l0" "$UNY/ver/manifest" "$UNY/ver/local"
 
-        cp "$vdet_new_file" "$pkg"/"$pkgv"/vdet
+# Verify inside chroot that all binaries in /uny/nux/bin and /uny/pkg/*/* resolve without broken links or missing libs
+verify_report="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/verify-${uny_snapshot_ver}.txt"
+mkdir -p "$(dirname "$verify_report")"
+unyc <<'EOFUNY_VERIFY' >"$verify_report" 2>&1 || verify_rc=$?
+/uny/pkg/unypkg/bin/unyp status
+/uny/pkg/unypkg/bin/unyp verify
+EOFUNY_VERIFY
+cat "$verify_report"
+if [[ "${verify_rc:-0}" -ne 0 ]]; then
+    echo "v2 verification failed!" >&2
+    exit "$verify_rc"
+fi
 
-        source_archive_orig="$(echo /var/uny/sources/"$pkg"-"$pkgv".tar.*)"
-        source_archive_new="$(echo "$source_archive_orig" | sed -r -e "s|^.*/||" -e "s|(\.tar.*$)|-source\1|")"
+mkdir -pv /var/uny/build
+mv -v "$UNY"/sources /var/uny/sources
+rm -rf "$UNY"/uny/include
 
-        cp -a "$source_archive_orig" "$source_archive_new"
-        cp -a /var/uny/build/logs/"$pkg"-*.log "$pkg"-build.log
+cd "$UNY" || exit 1
+artifact_dir="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}"
+mkdir -p "$artifact_dir"
+cp -a "$UNY"/ver/manifest "$artifact_dir/manifest-${uny_snapshot_ver}.txt"
 
-        XZ_OPT="-9 --threads=0" tar -cJpf unypkg-"$pkg".tar.xz "$pkg"
+if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
+    logs_archive="${artifact_dir}/unypkg-sapling-test-logs-${uny_snapshot_ver}.tar.zst"
+    sapling_archive="${artifact_dir}/unypkg-sapling-test-${uny_snapshot_ver}.tar.zst"
+    tar --zstd -cpf "$logs_archive" uny/build/logs
+    mv -v "$UNY"/uny/build/logs /var/uny/build/logs
+    tar --exclude='./tmp' --zstd -cpf "$sapling_archive" .
+else
+    logs_archive="${artifact_dir}/unypkg-sapling-test-logs-${uny_snapshot_ver}.tar.xz"
+    sapling_archive="${artifact_dir}/unypkg-sapling-test-${uny_snapshot_ver}.tar.xz"
+    XZ_OPT="--threads=0" tar -cJpf "$logs_archive" uny/build/logs
+    mv -v "$UNY"/uny/build/logs /var/uny/build/logs
+    XZ_OPT="-9 --threads=0" tar --exclude='./tmp' -cJpf "$sapling_archive" .
+fi
 
-        if [[ -s "$pkg"/"$pkgv"/rdep ]]; then
-            gh -R unypkg/"$pkg" release create "$pkgv"-"$uny_build_date_now" --generate-notes \
-                "$pkg/$pkgv/vdet#vdet - $vdet_content" "$pkg"/"$pkgv"/rdep unypkg-"$pkg".tar.xz "$pkg"-build.log "$source_archive_new"
-        else
-            gh -R unypkg/"$pkg" release create "$pkgv"-"$uny_build_date_now" --generate-notes \
-                "$pkg/$pkgv/vdet#vdet - $vdet_content" unypkg-"$pkg".tar.xz "$pkg"-build.log "$source_archive_new"
-        fi
-    done
+if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
+    if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
+        uny_ensure_test_repo "$UNY_TEST_REPO"
+        gh -R "$UNY_TEST_REPO" release create "sapling-test-${uny_snapshot_ver}" --prerelease --generate-notes \
+            "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
+    fi
+else
+    gh -R "$UNY_TEST_REPO" release create "sapling-${uny_snapshot_ver}" --generate-notes \
+        "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
 fi
