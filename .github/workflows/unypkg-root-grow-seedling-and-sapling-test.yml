@@ -157,7 +157,7 @@ jobs:
               uses: actions/upload-artifact@v7
               with:
                   name: seedling-test-rootfs
-                  path: artifacts/seedling-test-*
+                  path: artifacts/*seedling-test-*
                   compression-level: 0
                   retention-days: 7
 
