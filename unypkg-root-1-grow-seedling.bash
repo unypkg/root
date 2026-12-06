@@ -1036,19 +1036,28 @@ if [[ "${UNY_SEPARATE_SOURCES:-no}" == "yes" ]]; then
     rm -rf "$UNY"/sources/*
 fi
 mkdir -p "${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}"
+snapshot_ver="$(date -u +%Y.%m)-b${GITHUB_RUN_NUMBER:-0}"
+if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
+    seedling_tag="seedling-test-${snapshot_ver}"
+    seedling_prefix="unypkg-seedling-test"
+else
+    seedling_tag="seedling-${snapshot_ver}"
+    seedling_prefix="unypkg-seedling"
+fi
+
 if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
-    seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/seedling-test-${uny_build_date_now}.tar.zst"
+    seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.zst"
     tar --zstd -cpf "$seedling_archive" .
 else
-    seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/seedling-test-${uny_build_date_now}.tar.xz"
+    seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.xz"
     XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" .
 fi
 
 if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
     if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
         uny_ensure_test_repo "$UNY_TEST_REPO"
-        gh -R "$UNY_TEST_REPO" release create "seedling-test-${uny_build_date_now}" --prerelease --generate-notes "$seedling_archive"
+        gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --prerelease --generate-notes "$seedling_archive"
     fi
 else
-    gh -R "$UNY_TEST_REPO" release create "seedling-${uny_build_date_now}" --generate-notes "$seedling_archive"
+    gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --generate-notes "$seedling_archive"
 fi
