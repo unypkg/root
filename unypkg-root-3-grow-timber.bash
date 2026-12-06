@@ -93,9 +93,7 @@ source /uny/git/tree/tend/pollinate.sh
 
 cp -L /etc/resolv.conf /uny/etc/resolv.conf 2>/dev/null || true
 
-# 3. Upgrade toolchain/core packages and install optional timber fruits inside unyc
-unyc <<EOFUNY_TIMBER
-set -euo pipefail
+# 3. Upgrade toolchain/core packages and install timber fruits (run on host so wget/curl & CA certs are available)
 export UNY_AUTO_PAT="${UNY_AUTO_PAT:-}"
 export GH_TOKEN="${GH_TOKEN:-}"
 export UNY_TREE_REPO="${UNY_TREE_REPO:-unypkg/tree}"
@@ -109,9 +107,9 @@ fi
 
 if [[ -n "${UNY_TIMBER_FRUITS:-}" ]]; then
     echo ">>> Installing timber fruits: ${UNY_TIMBER_FRUITS}"
+    # shellcheck disable=SC2086
     /uny/pkg/unypkg/bin/unyp install ${UNY_TIMBER_FRUITS}
 fi
-EOFUNY_TIMBER
 
 # 4. Materialize updated generation & verify
 snapshot_ver="$(date -u +%Y.%m)-b${GITHUB_RUN_NUMBER:-0}"
