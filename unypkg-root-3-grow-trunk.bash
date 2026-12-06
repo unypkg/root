@@ -51,7 +51,11 @@ if [[ "$UNY_TEST_MODE" == "yes" ]]; then
     tar --auto-compress -xf "$base_archive" -C /uny
     rm -rf /tmp/uny-base-dl
 else
-    base_tag="$(gh release view -R "$UNY_BASE_REPO" --json tagName -q '.tagName')"
+    base_tag="$(gh release list -R "$UNY_BASE_REPO" --limit 50 --json tagName,isPrerelease -q '[.[] | select((.isPrerelease | not) and (.tagName | startswith("sapling-") or startswith("base-")))][0].tagName')"
+    if [[ -z "$base_tag" || "$base_tag" == "null" ]]; then
+        echo "ERROR: No production sapling-* or base-* release found in $UNY_BASE_REPO." >&2
+        exit 1
+    fi
     echo "Bootstrapping /uny from $UNY_BASE_REPO ($base_tag)..."
     mkdir -p /tmp/uny-base-dl
     gh release download "$base_tag" -R "$UNY_BASE_REPO" -p "unypkg-*.tar.*" -D /tmp/uny-base-dl
