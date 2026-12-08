@@ -50,6 +50,10 @@ on:
                     - "trunk-lfs"
                     - "pinned"
                 default: "stable-lfs"
+            auto_cascade:
+                description: "Dispatch grow-trunk and unypkg/tree full rebuild after Sapling succeeds"
+                type: boolean
+                default: false
 
 env:
     UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
@@ -226,3 +230,18 @@ jobs:
                   path: artifacts/*
                   compression-level: 0
                   retention-days: 14
+
+    cascade-trunk:
+        needs: grow-sapling
+        if: ${{ inputs.auto_cascade && inputs.publish_release && !inputs.test_mode }}
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - name: Dispatch Grow Trunk (with full tree cascade)
+              run: |
+                  gh workflow run unypkg-root-grow-trunk.yml \
+                    -R "${{ github.repository }}" \
+                    -f test_mode=false \
+                    -f unypkg_ref="${{ inputs.unypkg_ref }}" \
+                    -f trigger_tree_full=true
