@@ -30,6 +30,10 @@ on:
                 description: "Publish release to unypkg/root"
                 type: boolean
                 default: true
+            trigger_tree_full:
+                description: "Dispatch unypkg/tree grow-tree.yml (mode=full) after trunk publishes"
+                type: boolean
+                default: false
 
 env:
     UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
@@ -85,3 +89,13 @@ jobs:
                   path: artifacts/*
                   compression-level: 0
                   retention-days: 14
+
+            - name: Dispatch unypkg/tree full rebuild
+              if: ${{ inputs.trigger_tree_full && inputs.publish_release && !inputs.test_mode }}
+              run: |
+                  gh workflow run grow-tree.yml \
+                    -R unypkg/tree \
+                    -f mode=full \
+                    -f tier=0 \
+                    -f batch=0 \
+                    -f auto_chain=true

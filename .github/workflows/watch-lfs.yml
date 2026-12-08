@@ -1,0 +1,128 @@
+name: Watch LFS Toolchain
+
+on:
+    schedule:
+        - cron: "23 3 * * *"
+    workflow_dispatch:
+        inputs:
+            toolchain_source:
+                description: "LFS branch to track for automatic rebuilds"
+                type: choice
+                options:
+                    - "stable-lfs"
+                    - "trunk-lfs"
+                default: "stable-lfs"
+            force_rebuild:
+                description: "Trigger Seedling -> Sapling -> Trunk -> Tree even if versions are unchanged"
+                type: boolean
+                default: false
+            dry_run:
+                description: "Check only (do not update .lfs-state or dispatch rebuild)"
+                type: boolean
+                default: false
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+
+jobs:
+    watch-lfs:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            actions: write
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+
+            - name: Query LFS stable & trunk toolchain versions
+              id: check
+              run: |
+                  lfs_repo="https://git.linuxfromscratch.org/lfs.git"
+                  stable_ref="$(git ls-remote --heads "$lfs_repo" | awk '{print $2}' | sed 's|^refs/heads/||' | grep -E '^[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+                  [ -n "$stable_ref" ] || stable_ref="trunk"
+
+                  resolve_lfs() {
+                    local ref="$1"
+                    local tmp
+                    tmp="$(mktemp -d)"
+                    git clone --depth=1 --filter=blob:none --no-checkout -b "$ref" "$lfs_repo" "$tmp" >/dev/null 2>&1
+                    local commit entities glibc binutils gcc
+                    commit="$(git -C "$tmp" rev-parse HEAD)"
+                    entities="$(git -C "$tmp" show HEAD:packages.ent 2>/dev/null || true)"
+                    rm -rf "$tmp"
+                    glibc="$(printf '%s\n' "$entities" | sed -n 's/.*<!ENTITY glibc-version "\([^"]*\)">.*/\1/p' | head -n 1)"
+                    binutils="$(printf '%s\n' "$entities" | sed -n 's/.*<!ENTITY binutils-version "\([^"]*\)">.*/\1/p' | head -n 1)"
+                    gcc="$(printf '%s\n' "$entities" | sed -n 's/.*<!ENTITY gcc-version "\([^"]*\)">.*/\1/p' | head -n 1)"
+                    printf '%s|%s|%s|%s|%s\n' "$ref" "$commit" "$glibc" "$binutils" "$gcc"
+                  }
+
+                  stable_info="$(resolve_lfs "$stable_ref")"
+                  trunk_info="$(resolve_lfs trunk)"
+
+                  target="${{ inputs.toolchain_source || 'stable-lfs' }}"
+                  if [ "$target" = "trunk-lfs" ]; then
+                    active_info="$trunk_info"
+                  else
+                    active_info="$stable_info"
+                  fi
+
+                  IFS='|' read -r cur_ref cur_commit cur_glibc cur_binutils cur_gcc <<EOF
+                  $active_info
+                  EOF
+                  cur_sig="${cur_ref}|${cur_glibc}|${cur_binutils}|${cur_gcc}"
+
+                  prev_sig=""
+                  prev_commit=""
+                  if [ -f .lfs-state ]; then
+                    prev_sig="$(grep '^toolchain_sig=' .lfs-state | cut -d= -f2- || true)"
+                    prev_commit="$(grep '^commit=' .lfs-state | cut -d= -f2- || true)"
+                  fi
+
+                  changed="false"
+                  if [ "${{ inputs.force_rebuild }}" = "true" ] || [ "$cur_sig" != "$prev_sig" ] || [ -z "$prev_commit" ] || [ "$cur_commit" != "$prev_commit" ]; then
+                    # Only rebuild automatically if versions changed, or force_rebuild=true, or first initialization when state already existed
+                    if [ "${{ inputs.force_rebuild }}" = "true" ] || [ "$cur_sig" != "$prev_sig" ]; then
+                      changed="true"
+                    fi
+                  fi
+
+                  {
+                    echo "stable_info=$stable_info"
+                    echo "trunk_info=$trunk_info"
+                    echo "cur_ref=$cur_ref"
+                    echo "cur_commit=$cur_commit"
+                    echo "cur_sig=$cur_sig"
+                    echo "changed=$changed"
+                  } >>"$GITHUB_OUTPUT"
+
+                  {
+                    echo "### LFS Toolchain Status"
+                    echo "- **stable-lfs**: \`$stable_info\`"
+                    echo "- **trunk-lfs**: \`$trunk_info\`"
+                    echo "- **Previous tracked**: \`${prev_sig:-none}\` (\`${prev_commit:-none}\`)"
+                    echo "- **Rebuild triggered**: \`$changed\`"
+                  } >>"$GITHUB_STEP_SUMMARY"
+
+            - name: Update .lfs-state and dispatch Seedling -> Sapling -> Trunk -> Tree
+              if: ${{ !inputs.dry_run && steps.check.outputs.changed == 'true' }}
+              run: |
+                  cat >.lfs-state <<EOF
+                  toolchain_sig=${{ steps.check.outputs.cur_sig }}
+                  commit=${{ steps.check.outputs.cur_commit }}
+                  EOF
+                  git config user.name "uny-auto"
+                  git config user.email "uny-auto@unyqly.com"
+                  git add .lfs-state
+                  if ! git diff --cached --quiet; then
+                    git commit -m "watch-lfs: update tracked toolchain (${{ steps.check.outputs.cur_sig }})"
+                    git push
+                  fi
+                  gh workflow run unypkg-root-grow-seedling-and-sapling.yml \
+                    -f test_mode=false \
+                    -f run_seedling=true \
+                    -f refresh_sources=true \
+                    -f toolchain_source="${{ inputs.toolchain_source || 'stable-lfs' }}" \
+                    -f unypkg_ref=release \
+                    -f auto_cascade=true
