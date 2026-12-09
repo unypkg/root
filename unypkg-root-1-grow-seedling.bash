@@ -41,10 +41,13 @@ export UNY_RUN_TESTS="${UNY_RUN_TESTS:-no}"
 export UNY_PUBLISH_RELEASE="${UNY_PUBLISH_RELEASE:-yes}"
 export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_TOOLCHAIN_SOURCE="${UNY_TOOLCHAIN_SOURCE:-stable-lfs}"
+export UNY_SELF_HOST="${UNY_SELF_HOST:-no}"
 
-apt update && apt install -y gcc g++ gperf bison flex texinfo help2man make libncurses5-dev \
-    python3-dev autoconf automake libtool libtool-bin gawk curl bzip2 xz-utils unzip zstd \
-    patch libstdc++6 rsync gh git meson ninja-build gettext autopoint libsigsegv-dev pkgconf patchelf
+if [[ "$UNY_SELF_HOST" != "yes" ]] && command -v apt >/dev/null 2>&1; then
+    apt update && apt install -y gcc g++ gperf bison flex texinfo help2man make libncurses5-dev \
+        python3-dev autoconf automake libtool libtool-bin gawk curl bzip2 xz-utils unzip zstd \
+        patch libstdc++6 rsync gh git meson ninja-build gettext autopoint libsigsegv-dev pkgconf patchelf
+fi
 
 ######################################################################################################################
 ######################################################################################################################

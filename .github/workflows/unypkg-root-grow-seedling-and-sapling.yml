@@ -54,6 +54,10 @@ on:
                 description: "Dispatch grow-trunk and unypkg/tree full rebuild after Sapling succeeds"
                 type: boolean
                 default: false
+            self_host:
+                description: "Build Seedling inside an existing trunk unynux chroot (self-hosting)"
+                type: boolean
+                default: false
 
 env:
     UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
@@ -138,26 +142,50 @@ jobs:
             - name: Run Seedling
               run: |
                   mkdir -p "$PWD/artifacts"
-                  sudo mkdir -p /uny/sources
-                  sudo mv "$PWD/_sources_cache/sources"/* /uny/sources/
-                  chmod +x unypkg-root-1-grow-seedling.bash
-                  sudo env \
-                    UNY_UNYPKG_DIR="$PWD/_unypkg" \
-                    UNY_ARTIFACT_DIR="$PWD/artifacts" \
-                    UNY_SEPARATE_SOURCES="yes" \
-                    UNY_AUTO_PAT="$UNY_AUTO_PAT" \
-                    GH_TOKEN="$GH_TOKEN" \
-                    GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
-                    UNY_TEST_MODE="$UNY_TEST_MODE" \
-                    UNY_TEST_REPO="$UNY_TEST_REPO" \
-                    UNY_CREATE_REPOS="$UNY_CREATE_REPOS" \
-                    UNY_CHECK_NEWER="$UNY_CHECK_NEWER" \
-                    UNY_RUN_TESTS="$UNY_RUN_TESTS" \
-                    UNY_ARCHIVE_FORMAT="$UNY_ARCHIVE_FORMAT" \
-                    UNY_PUBLISH_RELEASE="$UNY_PUBLISH_RELEASE" \
-                    UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
-                    UNY_TOOLCHAIN_SOURCE="$UNY_TOOLCHAIN_SOURCE" \
-                    ./unypkg-root-1-grow-seedling.bash
+                  if [[ "${{ inputs.self_host }}" == "true" ]]; then
+                    echo "Bootstrapping self-hosting trunk chroot..."
+                    sudo mkdir -p /uny-host /uny-target/sources /uny-target-artifacts
+                    sudo mv "$PWD/_sources_cache/sources"/* /uny-target/sources/
+                    trunk_tag="$(gh release list -R unypkg/root --limit 50 --json tagName,isPrerelease -q '[.[] | select((.isPrerelease | not) and (.tagName | startswith("trunk-")))][0].tagName')"
+                    gh release download "$trunk_tag" -R unypkg/root -p "unypkg-*.tar.*" -D /tmp/uny-trunk-dl
+                    trunk_arc="$(find /tmp/uny-trunk-dl -maxdepth 1 -type f ! -name '*-logs-*' | head -n 1)"
+                    sudo tar --auto-compress -xf "$trunk_arc" -C /uny-host
+                    sudo ln -sfn /uny-host /uny
+                    sudo cp -a "$PWD/_unypkg"/* /uny-host/pkg/unypkg/
+                    sudo chmod +x /uny-host/pkg/unypkg/bin/unyp /uny-host/pkg/unypkg/bin/unyc
+                    sudo ln -sf /uny-host/pkg/unypkg/bin/unyp /bin/unyp
+                    sudo ln -sf /uny-host/pkg/unypkg/bin/unyc /bin/unyc
+                    sudo unyp install gperf python pkgconf git rsync ninja meson patchelf
+                    sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts
+                    sudo mount --bind /uny-target /uny-host/uny
+                    sudo mount --bind "$PWD/artifacts" /uny-host/artifacts
+                    sudo cp unypkg-root-1-grow-seedling.bash /uny-host/build/seedling.bash
+                    sudo chmod +x /uny-host/build/seedling.bash
+                    sudo unyc /bin/bash -c "UNY_SELF_HOST=yes UNY_ARTIFACT_DIR=/artifacts UNY_SEPARATE_SOURCES=yes UNY_AUTO_PAT='$UNY_AUTO_PAT' GH_TOKEN='$GH_TOKEN' GITHUB_RUN_NUMBER='$GITHUB_RUN_NUMBER' UNY_TEST_MODE='$UNY_TEST_MODE' UNY_TEST_REPO='$UNY_TEST_REPO' UNY_CREATE_REPOS='$UNY_CREATE_REPOS' UNY_CHECK_NEWER='$UNY_CHECK_NEWER' UNY_RUN_TESTS='$UNY_RUN_TESTS' UNY_ARCHIVE_FORMAT='$UNY_ARCHIVE_FORMAT' UNY_PUBLISH_RELEASE='$UNY_PUBLISH_RELEASE' UNY_UNYPKG_REF='$UNY_UNYPKG_REF' UNY_TOOLCHAIN_SOURCE='$UNY_TOOLCHAIN_SOURCE' /build/seedling.bash"
+                    sudo umount /uny-host/artifacts /uny-host/uny
+                    sudo rm -f /uny
+                  else
+                    sudo mkdir -p /uny/sources
+                    sudo mv "$PWD/_sources_cache/sources"/* /uny/sources/
+                    chmod +x unypkg-root-1-grow-seedling.bash
+                    sudo env \
+                      UNY_UNYPKG_DIR="$PWD/_unypkg" \
+                      UNY_ARTIFACT_DIR="$PWD/artifacts" \
+                      UNY_SEPARATE_SOURCES="yes" \
+                      UNY_AUTO_PAT="$UNY_AUTO_PAT" \
+                      GH_TOKEN="$GH_TOKEN" \
+                      GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
+                      UNY_TEST_MODE="$UNY_TEST_MODE" \
+                      UNY_TEST_REPO="$UNY_TEST_REPO" \
+                      UNY_CREATE_REPOS="$UNY_CREATE_REPOS" \
+                      UNY_CHECK_NEWER="$UNY_CHECK_NEWER" \
+                      UNY_RUN_TESTS="$UNY_RUN_TESTS" \
+                      UNY_ARCHIVE_FORMAT="$UNY_ARCHIVE_FORMAT" \
+                      UNY_PUBLISH_RELEASE="$UNY_PUBLISH_RELEASE" \
+                      UNY_UNYPKG_REF="$UNY_UNYPKG_REF" \
+                      UNY_TOOLCHAIN_SOURCE="$UNY_TOOLCHAIN_SOURCE" \
+                      ./unypkg-root-1-grow-seedling.bash
+                  fi
 
             - name: Upload Seedling artifact (only when release publishing is off)
               if: ${{ !inputs.publish_release }}
