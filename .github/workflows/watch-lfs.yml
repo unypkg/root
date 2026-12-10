@@ -81,11 +81,12 @@ jobs:
                   fi
 
                   changed="false"
-                  if [ "${{ inputs.force_rebuild }}" = "true" ] || [ "$cur_sig" != "$prev_sig" ] || [ -z "$prev_commit" ] || [ "$cur_commit" != "$prev_commit" ]; then
-                    # Only rebuild automatically if versions changed, or force_rebuild=true, or first initialization when state already existed
-                    if [ "${{ inputs.force_rebuild }}" = "true" ] || [ "$cur_sig" != "$prev_sig" ]; then
-                      changed="true"
-                    fi
+                  state_dirty="false"
+                  if [ -z "$prev_sig" ] || [ "$cur_sig" != "$prev_sig" ] || [ "$cur_commit" != "$prev_commit" ]; then
+                    state_dirty="true"
+                  fi
+                  if [ "${{ inputs.force_rebuild }}" = "true" ] || { [ -n "$prev_sig" ] && [ "$cur_sig" != "$prev_sig" ]; }; then
+                    changed="true"
                   fi
 
                   {
@@ -94,6 +95,7 @@ jobs:
                     echo "cur_ref=$cur_ref"
                     echo "cur_commit=$cur_commit"
                     echo "cur_sig=$cur_sig"
+                    echo "state_dirty=$state_dirty"
                     echo "changed=$changed"
                   } >>"$GITHUB_OUTPUT"
 
@@ -105,8 +107,8 @@ jobs:
                     echo "- **Rebuild triggered**: \`$changed\`"
                   } >>"$GITHUB_STEP_SUMMARY"
 
-            - name: Update .lfs-state and dispatch Seedling -> Sapling -> Trunk -> Tree
-              if: ${{ !inputs.dry_run && steps.check.outputs.changed == 'true' }}
+            - name: Update .lfs-state
+              if: ${{ !inputs.dry_run && steps.check.outputs.state_dirty == 'true' }}
               run: |
                   cat >.lfs-state <<EOF
                   toolchain_sig=${{ steps.check.outputs.cur_sig }}
@@ -119,6 +121,10 @@ jobs:
                     git commit -m "watch-lfs: update tracked toolchain (${{ steps.check.outputs.cur_sig }})"
                     git push
                   fi
+
+            - name: Dispatch Seedling -> Sapling -> Trunk -> Tree
+              if: ${{ !inputs.dry_run && steps.check.outputs.changed == 'true' }}
+              run: |
                   gh workflow run unypkg-root-grow-seedling-and-sapling.yml \
                     -f test_mode=false \
                     -f run_seedling=true \
