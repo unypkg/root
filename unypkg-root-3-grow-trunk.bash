@@ -162,6 +162,14 @@ fi
 
 if [[ "$UNY_PUBLISH_RELEASE" == "yes" ]]; then
     tag_name="${tag_prefix}-${snapshot_ver}"
+    if gh -R "$UNY_BASE_REPO" release view "$tag_name" >/dev/null 2>&1; then
+        b_num=1
+        ym_prefix="${snapshot_ver%-b*}"
+        while gh -R "$UNY_BASE_REPO" release view "${tag_prefix}-${ym_prefix}-b${b_num}" >/dev/null 2>&1; do
+            b_num=$((b_num + 1))
+        done
+        tag_name="${tag_prefix}-${ym_prefix}-b${b_num}"
+    fi
     if [[ "$UNY_TEST_MODE" == "yes" ]]; then
         gh -R "$UNY_BASE_REPO" release create "$tag_name" --prerelease --target test --generate-notes \
             "$out_archive" "$verify_report" "${artifact_dir}/manifest-${snapshot_ver}.txt"

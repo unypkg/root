@@ -1039,14 +1039,23 @@ if [[ "${UNY_SEPARATE_SOURCES:-no}" == "yes" ]]; then
     rm -rf "$UNY"/sources/*
 fi
 mkdir -p "${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}"
-snapshot_ver="$(date -u +%Y.%m)-b${GITHUB_RUN_NUMBER:-0}"
-if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
-    seedling_tag="seedling-test-${snapshot_ver}"
-    seedling_prefix="unypkg-seedling-test"
-else
-    seedling_tag="seedling-${snapshot_ver}"
-    seedling_prefix="unypkg-seedling"
-fi
+build_num="${GITHUB_RUN_NUMBER:-0}"
+ym_ver="$(date -u +%Y.%m)"
+while true; do
+    snapshot_ver="${ym_ver}-b${build_num}"
+    if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
+        seedling_tag="seedling-test-${snapshot_ver}"
+        seedling_prefix="unypkg-seedling-test"
+    else
+        seedling_tag="seedling-${snapshot_ver}"
+        seedling_prefix="unypkg-seedling"
+    fi
+    if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]] && gh -R "$UNY_TEST_REPO" release view "$seedling_tag" >/dev/null 2>&1; then
+        build_num=$((build_num + 1))
+        continue
+    fi
+    break
+done
 
 if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
     seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.zst"
