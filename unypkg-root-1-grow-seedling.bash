@@ -1061,12 +1061,22 @@ while true; do
     break
 done
 
+tar_excludes=()
+if [[ "${UNY_SELF_HOST:-no}" == "yes" ]]; then
+    for _p in "$UNY"/pkg/*; do
+        [[ -e "$_p" ]] || continue
+        _pn="$(basename "$_p")"
+        [[ "$_pn" == "unypkg" ]] && continue
+        tar_excludes+=(--exclude="./pkg/${_pn}")
+    done
+fi
+
 if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
     seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.zst"
-    tar --zstd -cpf "$seedling_archive" .
+    tar --zstd -cpf "$seedling_archive" "${tar_excludes[@]}" .
 else
     seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.xz"
-    XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" .
+    XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" "${tar_excludes[@]}" .
 fi
 
 if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
