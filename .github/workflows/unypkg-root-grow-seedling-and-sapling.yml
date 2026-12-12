@@ -174,7 +174,10 @@ jobs:
                       sudo ln -sfn /nux/bin/bash /uny-host/bin/bash
                       sudo ln -sfn /nux/bin/sh /uny-host/bin/sh
                     fi
-                    sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts /uny-host/build /uny-target/pkg
+                    sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts /uny-host/build /uny-target/pkg /uny-target/git/tree/tend /uny-host/etc/ssl/certs
+                    sudo cp -L /etc/resolv.conf /uny-host/etc/resolv.conf 2>/dev/null || true
+                    sudo cp -L /etc/ssl/certs/ca-certificates.crt /uny-host/etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
+                    curl -fsSL "https://raw.githubusercontent.com/unypkg/tree/main/tend/pollinate.sh" | sudo tee /uny-target/git/tree/tend/pollinate.sh >/dev/null
                     sudo mount --bind /uny-target /uny-host/uny
                     sudo mount --bind /uny-host/pkg /uny-target/pkg
                     sudo mount --bind "$PWD/artifacts" /uny-host/artifacts
