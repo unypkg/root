@@ -184,18 +184,18 @@ jobs:
                       target_bin="/nux/bin/$cc_name"
                       [ "$cc_name" = "cc" ] && target_bin="/nux/bin/gcc"
                       [ "$cc_name" = "c++" ] && target_bin="/nux/bin/g++"
-                      sudo tee "/uny-host/self-host-bin/$cc_name" >/dev/null <<EOF
-                    #!/bin/sh
-                    export LIBRARY_PATH="${glibc_rel}/lib"
-                    export C_INCLUDE_PATH="${glibc_rel}/include${lah_rel:+:${lah_rel}/include}"
-                    export CPLUS_INCLUDE_PATH="${glibc_rel}/include${lah_rel:+:${lah_rel}/include}"
-                    for _a in "\$@"; do
-                      case "\$_a" in
-                      -c|-S|-E|-M|-MM) exec $target_bin "\$@" ;;
-                      esac
-                    done
-                    exec $target_bin -Wl,-rpath,"${glibc_rel}/lib" -Wl,--dynamic-linker="${glibc_rel}/lib/ld-linux-x86-64.so.2" "\$@"
-                    EOF
+                      {
+                        printf '#!/bin/sh\n'
+                        printf 'export LIBRARY_PATH="%s/lib"\n' "$glibc_rel"
+                        printf 'export C_INCLUDE_PATH="%s/include%s"\n' "$glibc_rel" "${lah_rel:+:${lah_rel}/include}"
+                        printf 'export CPLUS_INCLUDE_PATH="%s/include%s"\n' "$glibc_rel" "${lah_rel:+:${lah_rel}/include}"
+                        printf 'for _a in "$@"; do\n'
+                        printf '  case "$_a" in\n'
+                        printf '  -c|-S|-E|-M|-MM) exec %s "$@" ;;\n' "$target_bin"
+                        printf '  esac\n'
+                        printf 'done\n'
+                        printf 'exec %s -Wl,-rpath,"%s/lib" -Wl,--dynamic-linker="%s/lib/ld-linux-x86-64.so.2" "$@"\n' "$target_bin" "$glibc_rel" "$glibc_rel"
+                      } | sudo tee "/uny-host/self-host-bin/$cc_name" >/dev/null
                       sudo chmod +x "/uny-host/self-host-bin/$cc_name"
                     done
                     sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts /uny-host/build /uny-target/pkg /uny-target/git/tree/tend /uny-host/etc/ssl/certs
