@@ -187,7 +187,15 @@ EOF
 # Change ownership to uny
 chown -R uny:uny "$UNY"/*
 
-sudo -i -u uny bash <<"EOFUNY" || exit 1
+uny_run_as_uny() {
+    if command -v sudo >/dev/null 2>&1; then
+        sudo -i -u uny bash
+    else
+        su -s /bin/bash uny
+    fi
+}
+
+uny_run_as_uny <<"EOFUNY" || exit 1
 set -evx
 
 ######################################################################################################################
@@ -210,7 +218,7 @@ umask 022
 UNY=/uny
 LC_ALL=POSIX
 UNY_TGT=$(uname -m)-uny-linux-gnu
-PATH=/usr/bin
+if [ -d /nux/bin ]; then PATH=/nux/bin:/usr/bin; else PATH=/usr/bin; fi
 if [ ! -L /bin ]; then PATH=/bin:$PATH; fi
 PATH=$UNY/tools/bin:$PATH
 CONFIG_SITE=$UNY/usr/share/config.site
@@ -221,7 +229,7 @@ source /uny/git/tree/tend/pollinate.sh
 EOF
 EOFUNY
 
-sudo -i -u uny bash <<"EOFUNY" || exit 1
+uny_run_as_uny <<"EOFUNY" || exit 1
 set -evx
 source ~/.bashrc
 
