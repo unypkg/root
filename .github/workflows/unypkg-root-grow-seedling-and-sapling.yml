@@ -164,10 +164,16 @@ jobs:
                       nux_target="$(readlink /uny-host/nux)"
                       sudo ln -sfn "${nux_target#/uny}" /uny-host/nux
                     fi
-                    sudo mkdir -p /uny-host/usr/bin /uny-host/bin
+                    [ -L /uny-host/usr/bin ] && sudo rm -f /uny-host/usr/bin
+                    sudo mkdir -p /uny-host/usr/bin
+                    [ -L /uny-host/bin ] || sudo mkdir -p /uny-host/bin
                     sudo ln -sfn /nux/bin/env /uny-host/usr/bin/env
-                    sudo ln -sfn /nux/bin/bash /uny-host/bin/bash
-                    sudo ln -sfn /nux/bin/sh /uny-host/bin/sh
+                    sudo ln -sfn /nux/bin/bash /uny-host/usr/bin/bash
+                    sudo ln -sfn /nux/bin/sh /uny-host/usr/bin/sh
+                    if [ -d /uny-host/bin ] && [ ! -L /uny-host/bin ]; then
+                      sudo ln -sfn /nux/bin/bash /uny-host/bin/bash
+                      sudo ln -sfn /nux/bin/sh /uny-host/bin/sh
+                    fi
                     sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts /uny-host/build /uny-target/pkg
                     sudo mount --bind /uny-target /uny-host/uny
                     sudo mount --bind /uny-host/pkg /uny-target/pkg
