@@ -155,7 +155,11 @@ jobs:
                     sudo chmod +x /uny-host/pkg/unypkg/bin/unyp /uny-host/pkg/unypkg/bin/unyc
                     sudo ln -sf /uny-host/pkg/unypkg/bin/unyp /bin/unyp
                     sudo ln -sf /uny-host/pkg/unypkg/bin/unyc /bin/unyc
-                    sudo unyp install gperf python pkgconf git rsync ninja meson patchelf
+                    for dep in gperf python pkgconf git rsync ninja meson patchelf; do
+                      if [ ! -d "/uny-host/pkg/${dep}" ]; then
+                        sudo unyp si "$dep" || true
+                      fi
+                    done
                     sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts
                     sudo mount --bind /uny-target /uny-host/uny
                     sudo mount --bind "$PWD/artifacts" /uny-host/artifacts
