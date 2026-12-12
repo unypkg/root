@@ -18,7 +18,7 @@ on:
             trunk_fruits:
                 description: "Build-tool fruits to pre-install in trunk (space-separated)"
                 type: string
-                default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev"
+                default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest"
             release_prefix:
                 description: "Release tag prefix (trunk or base)"
                 type: choice

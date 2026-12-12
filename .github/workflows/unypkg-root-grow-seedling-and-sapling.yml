@@ -57,7 +57,7 @@ on:
             self_host:
                 description: "Build Seedling inside an existing trunk unynux chroot (self-hosting)"
                 type: boolean
-                default: false
+                default: true
 
 env:
     UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
