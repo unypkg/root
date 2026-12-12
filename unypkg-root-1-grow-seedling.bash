@@ -69,11 +69,11 @@ if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
     chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
     ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
     ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
-    mkdir -p /uny/git/unypkg/lib
-    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 else
     UNY_ALLOW_REINSTALL=yes UNY_V2=yes wget -qO- "https://raw.githubusercontent.com/unypkg/unypkg/refs/heads/${UNY_UNYPKG_REF}/inst" | sh
 fi
+mkdir -p /uny/git/unypkg/lib
+ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 
 mkdir -p /uny/git/tree/tend
 if [[ -n "${UNY_TREE_DIR:-}" && -f "$UNY_TREE_DIR/tend/pollinate.sh" ]]; then
