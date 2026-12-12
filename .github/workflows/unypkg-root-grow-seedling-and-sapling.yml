@@ -160,7 +160,7 @@ jobs:
                         sudo unyp si "$dep" || true
                       fi
                     done
-                    sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts
+                    sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts /uny-host/build
                     sudo mount --bind /uny-target /uny-host/uny
                     sudo mount --bind "$PWD/artifacts" /uny-host/artifacts
                     sudo cp unypkg-root-1-grow-seedling.bash /uny-host/build/seedling.bash
