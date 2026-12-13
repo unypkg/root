@@ -309,6 +309,7 @@ glibcver="$(echo "$UNY"/sources/glibc-*.tar* | grep -Eo '[0-9]\.[0-9]+')"
     --disable-libssp \
     --disable-libvtv \
     --disable-libstdcxx \
+    --disable-libcc1 \
     --enable-languages=c,c++
 
 make -j"$(nproc)"
