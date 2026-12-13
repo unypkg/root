@@ -155,7 +155,7 @@ jobs:
                     sudo chmod +x /uny-host/pkg/unypkg/bin/unyp /uny-host/pkg/unypkg/bin/unyc
                     sudo ln -sf /uny-host/pkg/unypkg/bin/unyp /bin/unyp
                     sudo ln -sf /uny-host/pkg/unypkg/bin/unyc /bin/unyc
-                    for dep in gperf python pkgconf git rsync ninja meson patchelf; do
+                    for dep in gperf python pkgconf git rsync ninja util-linux meson patchelf; do
                       if [ ! -d "/uny-host/pkg/${dep}" ]; then
                         sudo unyp si "$dep" || true
                       fi
@@ -173,14 +173,15 @@ jobs:
                     sudo ln -sfn /uny/pkg/unypkg/bin/unyc /uny-host/usr/bin/unyc
                     sudo ln -sfn /uny/pkg/unypkg/bin/unyp /uny-host/usr/bin/unyp
                     for tool in mount umount mountpoint chroot; do
-                      if [ ! -e "/uny-host/usr/bin/$tool" ] && [ ! -e "/uny-host/nux/bin/$tool" ]; then
-                        found="$(sudo find /uny-host/pkg /uny-host/usr /uny-host/bin /uny-host/sbin -maxdepth 4 \( -type f -o -type l \) -name "$tool" 2>/dev/null | head -n 1 || true)"
+                      if [ ! -e "/uny-host/usr/bin/$tool" ]; then
+                        found="$(sudo find /uny-host/pkg /uny-host/usr /uny-host/bin /uny-host/sbin -maxdepth 5 \( -type f -o -type l \) -name "$tool" 2>/dev/null | head -n 1 || true)"
                         if [ -n "$found" ]; then
                           sudo ln -sfn "${found#/uny-host}" "/uny-host/usr/bin/$tool"
                           echo "Linked $tool -> ${found#/uny-host}"
                         fi
                       fi
                     done
+                    sudo ls -la /uny-host/usr/bin/mount /uny-host/usr/bin/umount /uny-host/usr/bin/mountpoint /uny-host/usr/bin/unyc
                     if [ -d /uny-host/bin ] && [ ! -L /uny-host/bin ]; then
                       sudo ln -sfn /nux/bin/bash /uny-host/bin/bash
                       sudo ln -sfn /nux/bin/sh /uny-host/bin/sh
