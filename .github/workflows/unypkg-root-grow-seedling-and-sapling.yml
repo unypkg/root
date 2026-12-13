@@ -177,6 +177,10 @@ jobs:
                     sudo mkdir -p /uny-host/self-host-bin
                     glibc_dir="$(echo /uny-host/pkg/glibc/* | awk '{print $1}')"
                     glibc_rel="/uny/pkg/glibc/$(basename "$glibc_dir")"
+                    gcc_dir="$(echo /uny-host/pkg/gcc/* | awk '{print $1}')"
+                    gcc_rel=""
+                    [ -d "$gcc_dir" ] && gcc_rel="/uny/pkg/gcc/$(basename "$gcc_dir")"
+                    lib_paths="${glibc_rel}/lib${gcc_rel:+:${gcc_rel}/lib:${gcc_rel}/lib64}"
                     lah_dir="$(echo /uny-host/pkg/linux-api-headers/* | awk '{print $1}')"
                     lah_rel=""
                     [ -d "$lah_dir" ] && lah_rel="/uny/pkg/linux-api-headers/$(basename "$lah_dir")"
@@ -186,13 +190,13 @@ jobs:
                       [ "$cc_name" = "c++" ] && target_bin="/nux/bin/g++"
                       {
                         printf '#!/bin/sh\n'
-                        printf 'export LIBRARY_PATH="%s/lib"\n' "$glibc_rel"
+                        printf 'export LIBRARY_PATH="%s"\n' "$lib_paths"
                         printf 'for _a in "$@"; do\n'
                         printf '  case "$_a" in\n'
                         printf '  -c|-S|-E|-M|-MM) exec %s -idirafter "%s/include" %s "$@" ;;\n' "$target_bin" "$glibc_rel" "${lah_rel:+-idirafter \"${lah_rel}/include\"}"
                         printf '  esac\n'
                         printf 'done\n'
-                        printf 'exec %s -idirafter "%s/include" %s -Wl,-rpath,"%s/lib" -Wl,--dynamic-linker="%s/lib/ld-linux-x86-64.so.2" "$@"\n' "$target_bin" "$glibc_rel" "${lah_rel:+-idirafter \"${lah_rel}/include\"}" "$glibc_rel" "$glibc_rel"
+                        printf 'exec %s -idirafter "%s/include" %s -Wl,-rpath,"%s" -Wl,--dynamic-linker="%s/lib/ld-linux-x86-64.so.2" "$@"\n' "$target_bin" "$glibc_rel" "${lah_rel:+-idirafter \"${lah_rel}/include\"}" "$lib_paths" "$glibc_rel"
                       } | sudo tee "/uny-host/self-host-bin/$cc_name" >/dev/null
                       sudo chmod +x "/uny-host/self-host-bin/$cc_name"
                     done
