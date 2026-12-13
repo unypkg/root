@@ -170,6 +170,8 @@ jobs:
                     sudo ln -sfn /nux/bin/env /uny-host/usr/bin/env
                     sudo ln -sfn /nux/bin/bash /uny-host/usr/bin/bash
                     sudo ln -sfn /nux/bin/sh /uny-host/usr/bin/sh
+                    sudo ln -sfn /uny/pkg/unypkg/bin/unyc /uny-host/usr/bin/unyc
+                    sudo ln -sfn /uny/pkg/unypkg/bin/unyp /uny-host/usr/bin/unyp
                     if [ -d /uny-host/bin ] && [ ! -L /uny-host/bin ]; then
                       sudo ln -sfn /nux/bin/bash /uny-host/bin/bash
                       sudo ln -sfn /nux/bin/sh /uny-host/bin/sh
@@ -224,13 +226,29 @@ jobs:
                       printf 'export UNY_CHECK_NEWER=%q\n' "${UNY_CHECK_NEWER}"
                       printf 'export UNY_RUN_TESTS=%q\n' "${UNY_RUN_TESTS}"
                       printf 'export UNY_ARCHIVE_FORMAT=%q\n' "${UNY_ARCHIVE_FORMAT}"
-                      printf 'export UNY_PUBLISH_RELEASE=%q\n' "${UNY_PUBLISH_RELEASE}"
+                      printf 'export UNY_PUBLISH_RELEASE=no\n'
                       printf 'export UNY_UNYPKG_REF=%q\n' "${UNY_UNYPKG_REF}"
                       printf 'export UNY_TOOLCHAIN_SOURCE=%q\n' "${UNY_TOOLCHAIN_SOURCE}"
                       printf '/build/seedling.bash\n'
                     } | sudo unyc
                     sudo umount /uny-host/artifacts /uny-target/pkg /uny-host/uny
                     sudo rm -f /uny
+                    if [[ "${UNY_PUBLISH_RELEASE}" == "yes" && -n "${GH_TOKEN}" ]]; then
+                      seedling_archive="$(find "$PWD/artifacts" -maxdepth 1 -type f -name 'unypkg-seedling-*.tar.*' | head -n 1)"
+                      if [[ -n "$seedling_archive" ]]; then
+                        arc_base="$(basename "$seedling_archive")"
+                        arc_ver="${arc_base#unypkg-seedling-}"
+                        arc_ver="${arc_ver#test-}"
+                        arc_ver="${arc_ver%.tar.*}"
+                        if [[ "${UNY_TEST_MODE}" == "yes" ]]; then
+                          seedling_tag="seedling-test-${arc_ver}"
+                          gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --prerelease --generate-notes "$seedling_archive"
+                        else
+                          seedling_tag="seedling-${arc_ver}"
+                          gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --generate-notes "$seedling_archive"
+                        fi
+                      fi
+                    fi
                   else
                     sudo mkdir -p /uny/sources
                     sudo mv "$PWD/_sources_cache/sources"/* /uny/sources/
