@@ -49,6 +49,10 @@ set -xv
 ### Installing the unypkg script (from local checkout or v2-test branch, never production uny.nu/pkg)
 mkdir -p /uny/pkg/unypkg /uny/etc /uny/build /uny/ver /uny/tmp /uny/dev /uny/proc /uny/sys /uny/run /uny/git
 mkdir -p /uny/uny/paths /uny/uny/root /uny/usr/bin
+if [[ -d /etc/uny && ! -L /etc/uny ]]; then
+    cp -an /etc/uny/. /uny/etc/ 2>/dev/null || true
+    rm -rf /etc/uny
+fi
 ln -sfn /uny/etc /etc/uny
 for dir in pkg git etc build ver; do
     ln -sfn "/$dir" "/uny/uny/$dir"
@@ -137,6 +141,10 @@ fi
 
 # Refresh unypkg scripts and chroot links on top of extracted seedling
 mkdir -p /uny/pkg/unypkg /uny/etc /uny/build /uny/ver
+if [[ -d /etc/uny && ! -L /etc/uny ]]; then
+    cp -an /etc/uny/. /uny/etc/ 2>/dev/null || true
+    rm -rf /etc/uny
+fi
 ln -sfn /uny/etc /etc/uny
 for dir in pkg git etc build ver; do
     ln -sfn "/$dir" "/uny/uny/$dir"
@@ -1437,6 +1445,10 @@ ln -sfn usr/lib /lib
 ln -sfn usr/lib /lib64
 ln -sfn /uny/nux/bin /usr/bin
 ln -sfn bin /usr/sbin
+if [[ -d /etc/uny && ! -L /etc/uny ]]; then
+    cp -an /etc/uny/. /uny/etc/ 2>/dev/null || true
+    rm -rf /etc/uny
+fi
 ln -sfn /uny/etc /etc/uny
 EOFUNY4
 

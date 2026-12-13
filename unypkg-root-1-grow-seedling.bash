@@ -54,6 +54,10 @@ fi
 ### Installing the unypkg script (from local checkout or v2-test branch, never production uny.nu/pkg)
 mkdir -p /uny/pkg/unypkg /uny/etc /uny/build /uny/ver /uny/tmp /uny/dev /uny/proc /uny/sys /uny/run /uny/git
 mkdir -p /uny/uny/paths /uny/uny/root /uny/usr/bin
+if [[ -d /etc/uny && ! -L /etc/uny ]]; then
+    cp -an /etc/uny/. /uny/etc/ 2>/dev/null || true
+    rm -rf /etc/uny
+fi
 ln -sfn /uny/etc /etc/uny
 for dir in pkg git etc build ver; do
     ln -sfn "/$dir" "/uny/uny/$dir"
@@ -65,11 +69,11 @@ if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
     chmod +x /uny/pkg/unypkg/bin/unyp /uny/pkg/unypkg/bin/unyc
     ln -sf /uny/pkg/unypkg/bin/unyp /bin/unyp
     ln -sf /uny/pkg/unypkg/bin/unyc /bin/unyc
-    mkdir -p /uny/git/unypkg/lib
-    ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 else
     UNY_ALLOW_REINSTALL=yes UNY_V2=yes wget -qO- "https://raw.githubusercontent.com/unypkg/unypkg/refs/heads/${UNY_UNYPKG_REF}/inst" | sh
 fi
+mkdir -p /uny/git/unypkg/lib
+ln -sf /uny/pkg/unypkg/lib/core.sh /uny/git/unypkg/lib/core.sh
 
 mkdir -p /uny/git/tree/tend
 if [[ -n "${UNY_TREE_DIR:-}" && -f "$UNY_TREE_DIR/tend/pollinate.sh" ]]; then
@@ -183,8 +187,17 @@ EOF
 # Change ownership to uny
 chown -R uny:uny "$UNY"/*
 
-sudo -i -u uny bash <<"EOFUNY" || exit 1
+uny_run_as_uny() {
+    if command -v sudo >/dev/null 2>&1; then
+        sudo -i -u uny bash
+    else
+        su -s /bin/bash uny
+    fi
+}
+
+uny_run_as_uny <<"EOFUNY" || exit 1
 set -evx
+if [ -d /nux/bin ]; then export PATH="/nux/bin:/usr/bin:/bin:/usr/sbin:/sbin"; fi
 
 ######################################################################################################################
 ######################################################################################################################
@@ -206,7 +219,8 @@ umask 022
 UNY=/uny
 LC_ALL=POSIX
 UNY_TGT=$(uname -m)-uny-linux-gnu
-PATH=/usr/bin
+if [ -d /self-host-bin ]; then PATH=/self-host-bin:/nux/bin:/usr/bin; elif [ -d /nux/bin ]; then PATH=/nux/bin:/usr/bin; else PATH=/usr/bin; fi
+if [ -x /nux/bin/m4 ]; then export M4=/nux/bin/m4; fi
 if [ ! -L /bin ]; then PATH=/bin:$PATH; fi
 PATH=$UNY/tools/bin:$PATH
 CONFIG_SITE=$UNY/usr/share/config.site
@@ -217,8 +231,9 @@ source /uny/git/tree/tend/pollinate.sh
 EOF
 EOFUNY
 
-sudo -i -u uny bash <<"EOFUNY" || exit 1
+uny_run_as_uny <<"EOFUNY" || exit 1
 set -evx
+if [ -d /nux/bin ]; then export PATH="/nux/bin:/usr/bin:/bin:/usr/sbin:/sbin"; fi
 source ~/.bashrc
 
 ######################################################################################################################
@@ -295,6 +310,7 @@ glibcver="$(echo "$UNY"/sources/glibc-*.tar* | grep -Eo '[0-9]\.[0-9]+')"
     --disable-libssp \
     --disable-libvtv \
     --disable-libstdcxx \
+    --disable-libcc1 \
     --enable-languages=c,c++
 
 make -j"$(nproc)"
@@ -819,6 +835,11 @@ esac
 
 unyc <<'EOFUNY2' || exit 1
 set -evx
+# Ensure nested chroot virtual fs mounts succeeded before building
+if [ ! -c /dev/null ]; then
+    echo "ERROR: /dev/null is not a character device inside chroot!" >&2
+    exit 1
+fi
 ######################################################################################################################
 ######################################################################################################################
 ### In the Chroot
@@ -1057,12 +1078,22 @@ while true; do
     break
 done
 
+tar_excludes=()
+if [[ "${UNY_SELF_HOST:-no}" == "yes" ]]; then
+    for _p in "$UNY"/pkg/*; do
+        [[ -e "$_p" ]] || continue
+        _pn="$(basename "$_p")"
+        [[ "$_pn" == "unypkg" ]] && continue
+        tar_excludes+=(--exclude="./pkg/${_pn}")
+    done
+fi
+
 if [[ "${UNY_ARCHIVE_FORMAT:-zst}" == "zst" ]]; then
     seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.zst"
-    tar --zstd -cpf "$seedling_archive" .
+    tar --zstd -cpf "$seedling_archive" "${tar_excludes[@]}" .
 else
     seedling_archive="${UNY_ARTIFACT_DIR:-/tmp/uny-artifacts}/${seedling_prefix}-${snapshot_ver}.tar.xz"
-    XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" .
+    XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" "${tar_excludes[@]}" .
 fi
 
 if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
