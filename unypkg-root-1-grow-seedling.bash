@@ -220,6 +220,7 @@ UNY=/uny
 LC_ALL=POSIX
 UNY_TGT=$(uname -m)-uny-linux-gnu
 if [ -d /self-host-bin ]; then PATH=/self-host-bin:/nux/bin:/usr/bin; elif [ -d /nux/bin ]; then PATH=/nux/bin:/usr/bin; else PATH=/usr/bin; fi
+if [ -x /nux/bin/m4 ]; then export M4=/nux/bin/m4; fi
 if [ ! -L /bin ]; then PATH=/bin:$PATH; fi
 PATH=$UNY/tools/bin:$PATH
 CONFIG_SITE=$UNY/usr/share/config.site
