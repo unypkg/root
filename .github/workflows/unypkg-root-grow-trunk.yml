@@ -1,16 +1,18 @@
 name: Grow Trunk (Refresh Root + Fruits)
 
 on:
+    schedule:
+        - cron: "41 4 * * 0"
     workflow_dispatch:
         inputs:
             test_mode:
                 description: "Publish as prerelease (*-test-*) using unypkg@test"
                 type: boolean
-                default: true
+                default: false
             unypkg_ref:
                 description: "Branch/ref of unypkg/unypkg to use"
                 type: string
-                default: "test"
+                default: "release"
             upgrade_packages:
                 description: "Run unyp upgrade against harvest/fruits.idx to pull minor toolchain/core updates"
                 type: boolean
@@ -18,7 +20,7 @@ on:
             trunk_fruits:
                 description: "Build-tool fruits to pre-install in trunk (space-separated)"
                 type: string
-                default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest"
+                default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest util-linux/latest gperf/latest python/latest pkgconf/latest git/latest rsync/latest ninja/latest"
             release_prefix:
                 description: "Release tag prefix (trunk or base)"
                 type: choice
@@ -45,11 +47,11 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Checkout unypkg (${{ inputs.unypkg_ref }})
+            - name: Checkout unypkg (${{ inputs.unypkg_ref || 'release' }})
               uses: actions/checkout@v7
               with:
                   repository: unypkg/unypkg
-                  ref: ${{ inputs.unypkg_ref }}
+                  ref: ${{ inputs.unypkg_ref || 'release' }}
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _unypkg
 
@@ -69,15 +71,15 @@ jobs:
                     UNY_AUTO_PAT="$UNY_AUTO_PAT" \
                     GH_TOKEN="$GH_TOKEN" \
                     GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
-                    UNY_TEST_MODE="${{ inputs.test_mode && 'yes' || 'no' }}" \
+                    UNY_TEST_MODE="${{ github.event_name == 'schedule' && 'no' || (inputs.test_mode && 'yes' || 'no') }}" \
                     UNY_BASE_REPO="unypkg/root" \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
-                    UNY_UNYPKG_REF="${{ inputs.unypkg_ref }}" \
+                    UNY_UNYPKG_REF="${{ inputs.unypkg_ref || 'release' }}" \
                     UNY_TREE_DIR="$PWD/_tree" \
-                    UNY_UPGRADE_PACKAGES="${{ inputs.upgrade_packages && 'yes' || 'no' }}" \
-                    UNY_TRUNK_FRUITS="${{ inputs.trunk_fruits }}" \
-                    UNY_RELEASE_PREFIX="${{ inputs.release_prefix }}" \
-                    UNY_PUBLISH_RELEASE="${{ inputs.publish_release && 'yes' || 'no' }}" \
+                    UNY_UPGRADE_PACKAGES="${{ github.event_name == 'schedule' && 'yes' || (inputs.upgrade_packages && 'yes' || 'no') }}" \
+                    UNY_TRUNK_FRUITS="${{ inputs.trunk_fruits || 'm4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest util-linux/latest gperf/latest python/latest pkgconf/latest git/latest rsync/latest ninja/latest' }}" \
+                    UNY_RELEASE_PREFIX="${{ inputs.release_prefix || 'trunk' }}" \
+                    UNY_PUBLISH_RELEASE="${{ github.event_name == 'schedule' && 'yes' || (inputs.publish_release && 'yes' || 'no') }}" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
                     ./unypkg-root-3-grow-trunk.bash
 

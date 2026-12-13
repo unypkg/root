@@ -19,7 +19,7 @@ export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
 export UNY_PUBLISH_RELEASE="${UNY_PUBLISH_RELEASE:-yes}"
 export UNY_UPGRADE_PACKAGES="${UNY_UPGRADE_PACKAGES:-yes}"
-export UNY_TRUNK_FRUITS="${UNY_TRUNK_FRUITS:-m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest}"
+export UNY_TRUNK_FRUITS="${UNY_TRUNK_FRUITS:-m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest util-linux/latest gperf/latest python/latest pkgconf/latest git/latest rsync/latest ninja/latest}"
 export UNY_RELEASE_PREFIX="${UNY_RELEASE_PREFIX:-trunk}"
 
 if [[ -f UNY_AUTO_PAT ]]; then
