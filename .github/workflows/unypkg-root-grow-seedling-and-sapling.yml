@@ -172,6 +172,15 @@ jobs:
                     sudo ln -sfn /nux/bin/sh /uny-host/usr/bin/sh
                     sudo ln -sfn /uny/pkg/unypkg/bin/unyc /uny-host/usr/bin/unyc
                     sudo ln -sfn /uny/pkg/unypkg/bin/unyp /uny-host/usr/bin/unyp
+                    for tool in mount umount mountpoint chroot; do
+                      if [ ! -e "/uny-host/usr/bin/$tool" ] && [ ! -e "/uny-host/nux/bin/$tool" ]; then
+                        found="$(sudo find /uny-host/pkg /uny-host/usr /uny-host/bin /uny-host/sbin -maxdepth 4 \( -type f -o -type l \) -name "$tool" 2>/dev/null | head -n 1 || true)"
+                        if [ -n "$found" ]; then
+                          sudo ln -sfn "${found#/uny-host}" "/uny-host/usr/bin/$tool"
+                          echo "Linked $tool -> ${found#/uny-host}"
+                        fi
+                      fi
+                    done
                     if [ -d /uny-host/bin ] && [ ! -L /uny-host/bin ]; then
                       sudo ln -sfn /nux/bin/bash /uny-host/bin/bash
                       sudo ln -sfn /nux/bin/sh /uny-host/bin/sh

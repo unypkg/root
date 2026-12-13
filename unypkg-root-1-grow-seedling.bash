@@ -835,6 +835,11 @@ esac
 
 unyc <<'EOFUNY2' || exit 1
 set -evx
+# Ensure nested chroot virtual fs mounts succeeded before building
+if [ ! -c /dev/null ]; then
+    echo "ERROR: /dev/null is not a character device inside chroot!" >&2
+    exit 1
+fi
 ######################################################################################################################
 ######################################################################################################################
 ### In the Chroot
