@@ -71,13 +71,16 @@ jobs:
                   if [ -n "${TRUNK_FRUITS_OVERRIDE:-}" ]; then
                     specs="$TRUNK_FRUITS_OVERRIDE"
                     echo "Using workflow_dispatch trunk_fruits_override."
+                  elif [ -f "_tree/assortments/trunk.fruits" ]; then
+                    specs="$(awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' _tree/assortments/trunk.fruits | tr '\n' ' ' | sed 's/ $//')"
+                    echo "Loaded _tree/assortments/trunk.fruits (unypkg/tree@main)."
                   else
                     specs="$(curl -fsSL --retry 4 --retry-delay 3 https://raw.githubusercontent.com/unypkg/tree/main/assortments/trunk.fruits | awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' | tr '\n' ' ' | sed 's/ $//')"
-                    if [ -z "$specs" ]; then
-                      echo "ERROR: Failed to fetch non-empty assortments/trunk.fruits from unypkg/tree@main." >&2
-                      exit 1
-                    fi
                     echo "Fetched assortments/trunk.fruits from unypkg/tree@main."
+                  fi
+                  if [ -z "$specs" ]; then
+                    echo "ERROR: Failed to resolve non-empty assortments/trunk.fruits." >&2
+                    exit 1
                   fi
                   echo "Resolved trunk fruits: $specs"
                   echo "trunk_fruits=$specs" >> "$GITHUB_OUTPUT"
