@@ -203,6 +203,10 @@ export GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt
 
 echo "--- canary: rsign ---"
 rsign --version
+echo "--- canary: curl ---"
+command -v curl wget || true
+curl -fsSL -o /dev/null https://raw.githubusercontent.com/unypkg/tree/main/harvest/fresh-fruits.idx
+echo "curl fetch OK"
 echo "--- canary: unyp u ---"
 /uny/pkg/unypkg/bin/unyp u
 echo "--- canary: git ---"
