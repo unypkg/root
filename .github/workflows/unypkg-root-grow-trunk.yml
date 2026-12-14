@@ -17,10 +17,10 @@ on:
                 description: "Run unyp upgrade against harvest/fruits.idx to pull minor toolchain/core updates"
                 type: boolean
                 default: true
-            trunk_fruits:
-                description: "Build-tool fruits to pre-install in trunk (space-separated)"
+            trunk_fruits_override:
+                description: "Override assortments/trunk.fruits from unypkg/tree@main (leave empty to fetch dynamically)"
                 type: string
-                default: "m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest util-linux/latest gperf/latest python/latest pkgconf/latest git/latest rsync/latest ninja/latest"
+                default: ""
             release_prefix:
                 description: "Release tag prefix (trunk or base)"
                 type: choice
@@ -63,6 +63,25 @@ jobs:
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _tree
 
+            - name: Resolve trunk assortment
+              id: assortment
+              env:
+                  TRUNK_FRUITS_OVERRIDE: ${{ inputs.trunk_fruits_override }}
+              run: |
+                  if [ -n "${TRUNK_FRUITS_OVERRIDE:-}" ]; then
+                    specs="$TRUNK_FRUITS_OVERRIDE"
+                    echo "Using workflow_dispatch trunk_fruits_override."
+                  else
+                    specs="$(curl -fsSL --retry 4 --retry-delay 3 https://raw.githubusercontent.com/unypkg/tree/main/assortments/trunk.fruits | awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' | tr '\n' ' ' | sed 's/ $//')"
+                    if [ -z "$specs" ]; then
+                      echo "ERROR: Failed to fetch non-empty assortments/trunk.fruits from unypkg/tree@main." >&2
+                      exit 1
+                    fi
+                    echo "Fetched assortments/trunk.fruits from unypkg/tree@main."
+                  fi
+                  echo "Resolved trunk fruits: $specs"
+                  echo "trunk_fruits=$specs" >> "$GITHUB_OUTPUT"
+
             - name: Grow trunk rootfs
               run: |
                   mkdir -p "$PWD/artifacts"
@@ -77,7 +96,7 @@ jobs:
                     UNY_UNYPKG_REF="${{ inputs.unypkg_ref || 'release' }}" \
                     UNY_TREE_DIR="$PWD/_tree" \
                     UNY_UPGRADE_PACKAGES="${{ github.event_name == 'schedule' && 'yes' || (inputs.upgrade_packages && 'yes' || 'no') }}" \
-                    UNY_TRUNK_FRUITS="${{ inputs.trunk_fruits || 'm4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest util-linux/latest gperf/latest python/latest pkgconf/latest git/latest rsync/latest ninja/latest' }}" \
+                    UNY_TRUNK_FRUITS="${{ steps.assortment.outputs.trunk_fruits }}" \
                     UNY_RELEASE_PREFIX="${{ inputs.release_prefix || 'trunk' }}" \
                     UNY_PUBLISH_RELEASE="${{ github.event_name == 'schedule' && 'yes' || (inputs.publish_release && 'yes' || 'no') }}" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \

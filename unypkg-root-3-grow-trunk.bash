@@ -19,7 +19,7 @@ export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
 export UNY_PUBLISH_RELEASE="${UNY_PUBLISH_RELEASE:-yes}"
 export UNY_UPGRADE_PACKAGES="${UNY_UPGRADE_PACKAGES:-yes}"
-export UNY_TRUNK_FRUITS="${UNY_TRUNK_FRUITS:-m4/latest/dev flex/latest/dev bison/latest/dev libtool/latest/dev autoconf/latest/dev automake/latest/dev perl/latest/dev gettext/latest/dev bc/latest/dev less/latest/dev texinfo/latest/dev rsign2/latest util-linux/latest gperf/latest python/latest pkgconf/latest git/latest rsync/latest ninja/latest}"
+export UNY_TRUNK_FRUITS="${UNY_TRUNK_FRUITS:-}"
 export UNY_RELEASE_PREFIX="${UNY_RELEASE_PREFIX:-trunk}"
 
 if [[ -f UNY_AUTO_PAT ]]; then
@@ -109,6 +109,14 @@ if [[ "${UNY_UPGRADE_PACKAGES:-yes}" == "yes" ]]; then
     /uny/pkg/unypkg/bin/unyp upgrade || true
 fi
 
+if [[ -z "${UNY_TRUNK_FRUITS:-}" ]]; then
+    if [[ -n "${UNY_TREE_DIR:-}" && -f "${UNY_TREE_DIR}/assortments/trunk.fruits" ]]; then
+        UNY_TRUNK_FRUITS="$(awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' "${UNY_TREE_DIR}/assortments/trunk.fruits" | tr '\n' ' ' | sed 's/ $//')"
+    else
+        UNY_TRUNK_FRUITS="$(curl -fsSL --retry 4 --retry-delay 3 "https://raw.githubusercontent.com/${UNY_TREE_REPO}/${UNY_TREE_REF}/assortments/trunk.fruits" | awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' | tr '\n' ' ' | sed 's/ $//')"
+    fi
+fi
+
 if [[ -n "${UNY_TRUNK_FRUITS:-}" ]]; then
     echo ">>> Installing trunk fruits: ${UNY_TRUNK_FRUITS}"
     # shellcheck disable=SC2086
@@ -160,6 +168,77 @@ else
     XZ_OPT="--threads=0" tar -cJpf "$out_archive" -C /uny --exclude='./sources' --exclude='./build' --exclude='./cache' .
 fi
 
+# 6. Pre-publish canary smoke test (extract staged trunk archive and test inside unyc)
+echo ">>> Running pre-publish canary smoke test against staged trunk archive..."
+canary_dir="$(mktemp -d)"
+canary_backup=""
+cleanup_canary() {
+    if [[ -n "${canary_backup:-}" && -d "$canary_backup" ]]; then
+        rm -rf /uny
+        mv "$canary_backup" /uny
+    fi
+    [[ -n "${canary_dir:-}" ]] && rm -rf "$canary_dir"
+}
+trap cleanup_canary EXIT
+
+tar --auto-compress -xf "$out_archive" -C "$canary_dir"
+mkdir -p "$canary_dir/etc/ssl/certs" "$canary_dir/tmp"
+chmod 1777 "$canary_dir/tmp"
+cp -L /etc/resolv.conf "$canary_dir/etc/resolv.conf" 2>/dev/null || true
+if [[ ! -s "$canary_dir/etc/ssl/certs/ca-certificates.crt" && -s /etc/ssl/certs/ca-certificates.crt ]]; then
+    cp -L /etc/ssl/certs/ca-certificates.crt "$canary_dir/etc/ssl/certs/ca-certificates.crt"
+fi
+canary_backup="$(mktemp -d -u)"
+mv /uny "$canary_backup"
+mv "$canary_dir" /uny
+
+canary_rc=0
+canary_report="${artifact_dir}/canary-${snapshot_ver}.txt"
+unyc <<'EOFUNY_CANARY' >"$canary_report" 2>&1 || canary_rc=$?
+set -eu
+export PATH="/uny/nux/bin:/nux/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+export CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+export GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt
+
+echo "--- canary: rsign ---"
+rsign --version
+echo "--- canary: unyp u ---"
+/uny/pkg/unypkg/bin/unyp u
+echo "--- canary: git ---"
+git --version
+echo "--- canary: python3 ---"
+python3 --version
+echo "--- canary: pkg-config ---"
+pkg-config --version
+
+echo "--- canary: gcc C test ---"
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+printf '#include <stdio.h>\nint main(void) { puts("canary-c-ok"); return 0; }\n' > "$tmpdir/t.c"
+gcc "$tmpdir/t.c" -o "$tmpdir/tc"
+"$tmpdir/tc"
+
+echo "--- canary: g++ C++ test ---"
+printf '#include <iostream>\nint main() { std::cout << "canary-cxx-ok" << std::endl; return 0; }\n' > "$tmpdir/t.cpp"
+g++ "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
+"$tmpdir/tcpp"
+echo "--- canary: ALL PASSED ---"
+EOFUNY_CANARY
+
+cat "$canary_report"
+rm -rf /uny
+if [[ -n "$canary_backup" && -d "$canary_backup" ]]; then
+    mv "$canary_backup" /uny
+    canary_backup=""
+fi
+canary_dir=""
+if [[ "$canary_rc" -ne 0 ]]; then
+    echo "ERROR: Pre-publish canary smoke test failed (rc=$canary_rc). Aborting trunk publication so N-1 remains live." >&2
+    exit "$canary_rc"
+fi
+
+# Note: Old trunk releases are intentionally retained (N-1 rollback safety).
 if [[ "$UNY_PUBLISH_RELEASE" == "yes" ]]; then
     tag_name="${tag_prefix}-${snapshot_ver}"
     if gh -R "$UNY_BASE_REPO" release view "$tag_name" >/dev/null 2>&1; then
