@@ -217,15 +217,18 @@ echo "--- canary: pkg-config ---"
 pkg-config --version
 
 echo "--- canary: gcc C test ---"
+glibc_dir="$(find /uny/pkg/glibc -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+lah_dir="$(find /uny/pkg/linux-api-headers -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+gcc_dir="$(find /uny/pkg/gcc -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 printf '#include <stdio.h>\nint main(void) { puts("canary-c-ok"); return 0; }\n' > "$tmpdir/t.c"
-gcc -isystem /uny/nux/include -L/uny/nux/lib "$tmpdir/t.c" -o "$tmpdir/tc"
+gcc -isystem "${glibc_dir}/include" -isystem "${lah_dir}/include" -B"${glibc_dir}/lib" -L"${glibc_dir}/lib" "$tmpdir/t.c" -o "$tmpdir/tc"
 "$tmpdir/tc"
 
 echo "--- canary: g++ C++ test ---"
 printf '#include <iostream>\nint main() { std::cout << "canary-cxx-ok" << std::endl; return 0; }\n' > "$tmpdir/t.cpp"
-g++ -isystem /uny/nux/include -L/uny/nux/lib "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
+g++ -isystem "${glibc_dir}/include" -isystem "${lah_dir}/include" -B"${glibc_dir}/lib" -L"${glibc_dir}/lib" -L"${gcc_dir}/lib" -L"${gcc_dir}/lib64" "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
 "$tmpdir/tcpp"
 echo "--- canary: ALL PASSED ---"
 EOFUNY_CANARY
