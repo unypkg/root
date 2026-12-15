@@ -228,7 +228,7 @@ gcc -isystem "${glibc_dir}/include" -isystem "${lah_dir}/include" -B"${glibc_dir
 
 echo "--- canary: g++ C++ test ---"
 printf '#include <iostream>\nint main() { std::cout << "canary-cxx-ok" << std::endl; return 0; }\n' > "$tmpdir/t.cpp"
-g++ -idirafter "${glibc_dir}/include" -idirafter "${lah_dir}/include" -B"${glibc_dir}/lib" -L"${glibc_dir}/lib" -L"${gcc_dir}/lib" -L"${gcc_dir}/lib64" "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
+g++ -idirafter "${glibc_dir}/include" -idirafter "${lah_dir}/include" -B"${glibc_dir}/lib" -L"${glibc_dir}/lib" -L"${gcc_dir}/lib" -L"${gcc_dir}/lib64" -Wl,-rpath,"${gcc_dir}/lib64:${gcc_dir}/lib" "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
 "$tmpdir/tcpp"
 echo "--- canary: ALL PASSED ---"
 EOFUNY_CANARY
