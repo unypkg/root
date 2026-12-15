@@ -220,12 +220,12 @@ echo "--- canary: gcc C test ---"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 printf '#include <stdio.h>\nint main(void) { puts("canary-c-ok"); return 0; }\n' > "$tmpdir/t.c"
-gcc "$tmpdir/t.c" -o "$tmpdir/tc"
+gcc -isystem /uny/nux/include -L/uny/nux/lib "$tmpdir/t.c" -o "$tmpdir/tc"
 "$tmpdir/tc"
 
 echo "--- canary: g++ C++ test ---"
 printf '#include <iostream>\nint main() { std::cout << "canary-cxx-ok" << std::endl; return 0; }\n' > "$tmpdir/t.cpp"
-g++ "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
+g++ -isystem /uny/nux/include -L/uny/nux/lib "$tmpdir/t.cpp" -o "$tmpdir/tcpp"
 "$tmpdir/tcpp"
 echo "--- canary: ALL PASSED ---"
 EOFUNY_CANARY
