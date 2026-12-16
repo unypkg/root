@@ -192,7 +192,9 @@ cleanup_canary() {
         rm -rf /uny
         mv "$canary_backup" /uny
     fi
-    [[ -n "${canary_dir:-}" ]] && rm -rf "$canary_dir"
+    if [[ -n "${canary_dir:-}" && -d "$canary_dir" ]]; then
+        rm -rf "$canary_dir"
+    fi
 }
 trap cleanup_canary EXIT
 
