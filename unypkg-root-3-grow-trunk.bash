@@ -136,6 +136,21 @@ sort -u /uny/ver/manifest -o /uny/ver/manifest
 
 uny_materialize_generation "${snapshot_ver}-l0" /uny/ver/manifest /uny/ver/local
 
+unyc <<'EOFUNY_PRUNE'
+active_gen="$(basename "$(readlink /nux 2>/dev/null || true)")"
+if [ -z "$active_gen" ] || [ ! -d "/uny/ver/${active_gen}" ]; then
+  printf 'unypkg-root: active generation is missing: %s\n' "${active_gen:-<empty>}" >&2
+  exit 1
+fi
+for gen_dir in /uny/ver/*; do
+  [ -d "$gen_dir" ] || continue
+  gen_name="$(basename "$gen_dir")"
+  [ "$gen_name" = "$active_gen" ] && continue
+  rm -rf -- "$gen_dir"
+done
+/uny/pkg/unypkg/bin/unyp gc 1
+EOFUNY_PRUNE
+
 artifact_dir="${UNY_ARTIFACT_DIR:-$PWD/artifacts}"
 mkdir -p "$artifact_dir"
 verify_report="${artifact_dir}/verify-${snapshot_ver}.txt"
