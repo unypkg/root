@@ -1,0 +1,16 @@
+# Docs Index — unypkg/root
+
+## Docs Map
+
+| File | Scope / When to Read |
+| :--- | :--- |
+| [bootstrap-stages.md](bootstrap-stages.md) | The four growth stages (`0-seeds` through `3-grow-trunk`), `trunk.fruits` consumption, pruning, and `unyc` canary gate invariants. |
+| [ci-workflows.md](ci-workflows.md) | Triggers, schedules, inputs, and cascade behavior for all `.github/workflows/*.yml` files. |
+
+## Context Log (Reverse-Chronological)
+
+- **2026-12-19** — Reverted experimental `lug` build/publish commit (`de31ec8`, reverting `4aedd92`). `lug` is not built by `root` on `main`.
+- **2026-12-19** — Fixed `cleanup_canary` `EXIT` trap non-zero exit code (`b76a08e`) and pruned superseded `/uny/ver` generations via `unyp gc 1` in `grow-trunk` (`d064345`).
+- **2026-12-18** — Stabilized `unyc` C/C++ canary compile checks (`9313dba`, `d06205b`, `0b77219`, `d8d6ca5`, `73c4c78`).
+- **2026-12-18** — Switched `grow-trunk` to read checked-out `_tree/assortments/trunk.fruits` (`4f07342`) and added pre-publish `unyc` canary gate (`ac11144`).
+- **2026-12-17** — Guarded `/etc/uny` symlink with `cd -P` for standalone `unynux` (`2f92b99`).
