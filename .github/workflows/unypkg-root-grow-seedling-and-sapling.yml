@@ -366,5 +366,4 @@ jobs:
                   gh workflow run unypkg-root-grow-trunk.yml \
                     -R "${{ github.repository }}" \
                     -f test_mode=false \
-                    -f unypkg_ref="${{ inputs.unypkg_ref }}" \
-                    -f trigger_tree_full=true
+                    -f unypkg_ref="${{ inputs.unypkg_ref }}"
