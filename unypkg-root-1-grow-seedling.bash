@@ -1099,11 +1099,11 @@ else
     XZ_OPT="-0 --threads=0" tar -cJpf "$seedling_archive" "${tar_excludes[@]}" .
 fi
 
-if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
-    if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
+if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
+    if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
         uny_ensure_test_repo "$UNY_TEST_REPO"
         gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --prerelease --generate-notes "$seedling_archive"
+    else
+        gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --generate-notes "$seedling_archive"
     fi
-else
-    gh -R "$UNY_TEST_REPO" release create "$seedling_tag" --generate-notes "$seedling_archive"
 fi

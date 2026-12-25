@@ -1543,8 +1543,8 @@ else
     XZ_OPT="-9 --threads=0" tar --exclude='./tmp' -cJpf "$sapling_archive" .
 fi
 
-if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
-    if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
+if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
+    if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
         uny_ensure_test_repo "$UNY_TEST_REPO"
         sapling_tag="sapling-test-${uny_snapshot_ver}"
         if gh -R "$UNY_TEST_REPO" release view "$sapling_tag" >/dev/null 2>&1; then
@@ -1557,17 +1557,17 @@ if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
         fi
         gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --prerelease --generate-notes \
             "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
+    else
+        sapling_tag="sapling-${uny_snapshot_ver}"
+        if gh -R "$UNY_TEST_REPO" release view "$sapling_tag" >/dev/null 2>&1; then
+            b_num=1
+            ym_prefix="${uny_snapshot_ver%-b*}"
+            while gh -R "$UNY_TEST_REPO" release view "sapling-${ym_prefix}-b${b_num}" >/dev/null 2>&1; do
+                b_num=$((b_num + 1))
+            done
+            sapling_tag="sapling-${ym_prefix}-b${b_num}"
+        fi
+        gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --generate-notes \
+            "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
     fi
-else
-    sapling_tag="sapling-${uny_snapshot_ver}"
-    if [[ -n "${GH_TOKEN:-}" ]] && gh -R "$UNY_TEST_REPO" release view "$sapling_tag" >/dev/null 2>&1; then
-        b_num=1
-        ym_prefix="${uny_snapshot_ver%-b*}"
-        while gh -R "$UNY_TEST_REPO" release view "sapling-${ym_prefix}-b${b_num}" >/dev/null 2>&1; do
-            b_num=$((b_num + 1))
-        done
-        sapling_tag="sapling-${ym_prefix}-b${b_num}"
-    fi
-    gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --generate-notes \
-        "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
 fi

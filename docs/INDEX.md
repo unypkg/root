@@ -9,6 +9,7 @@
 
 ## Context Log (Reverse-Chronological)
 
+- **2026-12-25** — Wrapped production `gh release create` branches in `unypkg-root-1-grow-seedling.bash` and `unypkg-root-2-grow-sapling.bash` with `UNY_PUBLISH_RELEASE=yes && -n GH_TOKEN` so self-host `unyc` chroot builds never invoke `gh`.
 - **2026-12-25** — Removed `trigger_tree_full` input and `grow-tree.yml` callback from `.github/workflows/unypkg-root-grow-trunk.yml` to enforce strict one-way `tree` → `root` trunk refreshes.
 - **2026-12-19** — Reverted experimental `lug` build/publish commit (`de31ec8`, reverting `4aedd92`). `lug` is not built by `root` on `main`.
 - **2026-12-19** — Fixed `cleanup_canary` `EXIT` trap non-zero exit code (`b76a08e`) and pruned superseded `/uny/ver` generations via `unyp gc 1` in `grow-trunk` (`d064345`).

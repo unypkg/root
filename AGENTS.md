@@ -23,6 +23,7 @@ shellcheck -S warning unypkg-root-*.bash
 - **Trap exit safety:** `cleanup_canary` `EXIT` trap must never mask a clean run with a non-zero exit code.
 - **Standalone `/etc/uny` symlink:** Guard `/etc/uny` symlink comparisons with `cd -P` for standalone `unynux` compatibility.
 - **One-way `tree` → `root` flow:** `unypkg-root-grow-trunk.yml` is dispatched one-way by `unypkg/tree`'s `gardener` when `assortments/trunk.fruits` packages update (plus weekly schedule / manual dispatch). `unypkg/root` must never dispatch `grow-tree.yml` or `gardener.yml` back into `unypkg/tree`.
+- **`UNY_PUBLISH_RELEASE` chroot guard:** Both `UNY_TEST_MODE=yes` and production `else` branches of `gh release create` must sit inside `if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]` so self-hosted `unyc` chroot runs (`UNY_PUBLISH_RELEASE=no`) never call `gh`.
 
 ## Documentation & Context Maintenance
 - Always read [docs/INDEX.md](docs/INDEX.md) first when touching a subsystem, then load only the specific `docs/*.md` file you need.
