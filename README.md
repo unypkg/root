@@ -22,7 +22,7 @@ seeds (0) ──▶ seedling (1) ──▶ sapling (2) ──▶ trunk (3) ─�
 - **Grow Seedling and Sapling** (`.github/workflows/unypkg-root-grow-seedling-and-sapling.yml`): Unified workflow supporting both production releases and `test_mode` prereleases, with optional `auto_cascade` to trunk and tree.
 - **Grow Seedling and Sapling (Test)** (`.github/workflows/unypkg-root-grow-seedling-and-sapling-test.yml`): Dedicated test-mode dispatch for `seedling-test-*` / `sapling-test-*`.
 - **Grow Sapling Only** (`.github/workflows/unypkg-root-grow-sapling-only.yml`): Rebuilds `sapling` from the latest `seedling` release.
-- **Grow Trunk** (`.github/workflows/unypkg-root-grow-trunk.yml`): Weekly (Sunday `04:41 UTC`) and manual refresh of `sapling` with updated fruits, publishing `trunk-*`.
+- **Grow Trunk** (`.github/workflows/unypkg-root-grow-trunk.yml`): Weekly (Sunday `04:41 UTC`), manual, and one-way `unypkg/tree` `gardener` refresh of `sapling` with updated fruits, publishing `trunk-*` (never dispatches `unypkg/tree`).
 - **Watch LFS Toolchain** (`.github/workflows/watch-lfs.yml`): Daily (`03:23 UTC`) check of LFS `stable-lfs` and `trunk-lfs` toolchain versions; updates `.lfs-state` and triggers a full `seedling → sapling → trunk → tree` cascade when updated.
 
 ## Documentation

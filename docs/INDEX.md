@@ -9,6 +9,7 @@
 
 ## Context Log (Reverse-Chronological)
 
+- **2026-12-25** — Removed `trigger_tree_full` input and `grow-tree.yml` callback from `.github/workflows/unypkg-root-grow-trunk.yml` to enforce strict one-way `tree` → `root` trunk refreshes.
 - **2026-12-19** — Reverted experimental `lug` build/publish commit (`de31ec8`, reverting `4aedd92`). `lug` is not built by `root` on `main`.
 - **2026-12-19** — Fixed `cleanup_canary` `EXIT` trap non-zero exit code (`b76a08e`) and pruned superseded `/uny/ver` generations via `unyp gc 1` in `grow-trunk` (`d064345`).
 - **2026-12-18** — Stabilized `unyc` C/C++ canary compile checks (`9313dba`, `d06205b`, `0b77219`, `d8d6ca5`, `73c4c78`).

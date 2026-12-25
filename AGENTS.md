@@ -22,6 +22,7 @@ shellcheck -S warning unypkg-root-*.bash
 - **Generation pruning:** `grow-trunk` prunes superseded `/uny/ver` generations and runs `unyp gc 1` before archiving.
 - **Trap exit safety:** `cleanup_canary` `EXIT` trap must never mask a clean run with a non-zero exit code.
 - **Standalone `/etc/uny` symlink:** Guard `/etc/uny` symlink comparisons with `cd -P` for standalone `unynux` compatibility.
+- **One-way `tree` → `root` flow:** `unypkg-root-grow-trunk.yml` is dispatched one-way by `unypkg/tree`'s `gardener` when `assortments/trunk.fruits` packages update (plus weekly schedule / manual dispatch). `unypkg/root` must never dispatch `grow-tree.yml` or `gardener.yml` back into `unypkg/tree`.
 
 ## Documentation & Context Maintenance
 - Always read [docs/INDEX.md](docs/INDEX.md) first when touching a subsystem, then load only the specific `docs/*.md` file you need.
