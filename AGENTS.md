@@ -24,7 +24,7 @@ shellcheck -S warning unypkg-root-*.bash
 - **Standalone `/etc/uny` symlink:** Guard `/etc/uny` symlink comparisons with `cd -P` for standalone `unynux` compatibility.
 - **One-way `tree` → `root` flow:** `unypkg-root-grow-trunk.yml` is dispatched one-way by `unypkg/tree`'s `gardener` when `assortments/trunk.fruits` packages update (plus weekly schedule / manual dispatch). `unypkg/root` must never dispatch `grow-tree.yml` or `gardener.yml` back into `unypkg/tree`.
 - **`UNY_PUBLISH_RELEASE` chroot guard:** Both `UNY_TEST_MODE=yes` and production `else` branches of `gh release create` must sit inside `if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]` so self-hosted `unyc` chroot runs (`UNY_PUBLISH_RELEASE=no`) never call `gh`.
-- **No CDN lag for `pollinate.sh`:** `unypkg-root-grow-seedling-and-sapling.yml` sparse-checkouts `unypkg/tree` (`tend/`) to `_tree` and passes `UNY_TREE_DIR="$PWD/_tree"` instead of fetching `pollinate.sh` from `raw.githubusercontent.com`.
+- **No CDN lag / seedling overwrite for `pollinate.sh`:** `unypkg-root-grow-seedling-and-sapling.yml` sparse-checkouts `unypkg/tree` (`tend/`) to `_tree` and passes `UNY_TREE_DIR="$PWD/_tree"`. In `unypkg-root-2-grow-sapling.bash`, re-copy `$UNY_TREE_DIR/tend/pollinate.sh` **after** extracting the seedling tarball so the tarball's baked copy never overwrites it.
 
 ## Documentation & Context Maintenance
 - Always read [docs/INDEX.md](docs/INDEX.md) first when touching a subsystem, then load only the specific `docs/*.md` file you need.

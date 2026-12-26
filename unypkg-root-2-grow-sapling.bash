@@ -166,6 +166,12 @@ if [[ -n "${UNY_UNYPKG_DIR:-}" && -d "$UNY_UNYPKG_DIR" ]]; then
 else
     /bin/unyp upd
 fi
+mkdir -p /uny/git/tree/tend
+if [[ -n "${UNY_TREE_DIR:-}" && -f "$UNY_TREE_DIR/tend/pollinate.sh" ]]; then
+    cp -a "$UNY_TREE_DIR/tend/pollinate.sh" /uny/git/tree/tend/pollinate.sh
+else
+    wget -qO /uny/git/tree/tend/pollinate.sh "https://raw.githubusercontent.com/unypkg/tree/refs/heads/${UNY_TREE_REF:-main}/tend/pollinate.sh"
+fi
 
 # Persist runtime flags into chroot (since unyc uses env -i)
 mkdir -p /uny/uny/build
