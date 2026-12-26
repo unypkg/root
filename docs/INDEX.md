@@ -9,6 +9,7 @@
 
 ## Context Log (Reverse-Chronological)
 
+- **2026-12-26** — Vaulted Stage 0 seeds in `unypkg/pollen`: added `.github/workflows/vault-seeds.yml` (`UNY_SEEDS_MODE=collect`) and switched `unypkg-root-0-seeds.bash` default to `UNY_SEEDS_MODE=vault` (SHA-256 verified against `seeds-manifest.sha256`, zero upstream fetches during builds).
 - **2026-12-26** — Seeded `meta/splits` with `run` for monolithic `sapling` package dirs lacking `meta/splits` / `meta/parts` in `unypkg-root-3-grow-trunk.bash` before overlaying split fruits so `unyp verify` does not lose `:run`.
 - **2026-12-26** — Published `seedling`, `sapling`, and `trunk` releases atomically as `--draft` then `gh release edit --draft=false` so downstream `grow-fruit.yml` runs never see an in-flight archive upload.
 - **2026-12-26** — Seeded `/uny/cache/` from `$UNY_TREE_DIR/harvest/` in `unypkg-root-3-grow-trunk.bash` before `unyp upgrade` / `unyp install` so fresh `sapling` rootfs builds bootstrap cleanly without requiring `rsign2` beforehand.

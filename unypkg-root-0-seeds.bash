@@ -22,6 +22,57 @@ export UNY_ARCHIVE_FORMAT="${UNY_ARCHIVE_FORMAT:-zst}"
 export UNY_RUN_TESTS="${UNY_RUN_TESTS:-no}"
 export UNY_UNYPKG_REF="${UNY_UNYPKG_REF:-test}"
 export UNY_TOOLCHAIN_SOURCE="${UNY_TOOLCHAIN_SOURCE:-stable-lfs}"
+export UNY_SEEDS_MODE="${UNY_SEEDS_MODE:-vault}"
+export UNY_POLLEN_REPO="${UNY_POLLEN_REPO:-unypkg/pollen}"
+
+# Vault mode (default for builds): fetch all Stage 0 seeds strictly from immutable
+# SHA-256-verified releases in unypkg/pollen — zero upstream mirror fetches.
+if [[ "$UNY_SEEDS_MODE" == "vault" ]]; then
+    vault_dir="${UNY_SEEDS_MANIFEST_DIR:-$PWD}"
+    vault_env="${vault_dir}/seeds-vault.env"
+    vault_manifest="${vault_dir}/seeds-manifest.sha256"
+    if [[ ! -s "$vault_env" || ! -s "$vault_manifest" ]]; then
+        echo "ERROR: UNY_SEEDS_MODE=vault requires ${vault_env} and ${vault_manifest}. Run vault-seeds.yml first." >&2
+        exit 1
+    fi
+    # shellcheck source=/dev/null
+    source "$vault_env"
+    if [[ -z "${SEEDS_TAG:-}" ]]; then
+        echo "ERROR: SEEDS_TAG missing in ${vault_env}." >&2
+        exit 1
+    fi
+    mkdir -p "${UNY}/sources"
+    base_url="https://github.com/${UNY_POLLEN_REPO}/releases/download/${SEEDS_TAG}"
+    echo "Fetching Stage 0 seeds strictly from ${UNY_POLLEN_REPO}@${SEEDS_TAG}..."
+    total=0
+    while read -r expected_sha fname; do
+        [[ -n "$expected_sha" && -n "$fname" ]] || continue
+        fname="${fname#\*}"
+        dest="${UNY}/sources/${fname}"
+        if [[ -s "$dest" ]]; then
+            actual_sha="$(sha256sum "$dest" | awk '{print $1}')"
+            if [[ "$actual_sha" == "$expected_sha" ]]; then
+                total=$((total + 1))
+                continue
+            fi
+            rm -f "$dest"
+        fi
+        command curl -4 -fsSL --connect-timeout 15 --retry 4 --retry-delay 3 "${base_url}/${fname}" -o "$dest" || {
+            echo "ERROR: Failed to download ${base_url}/${fname}" >&2
+            exit 1
+        }
+        total=$((total + 1))
+    done <"$vault_manifest"
+    (
+        cd "${UNY}/sources" || exit 1
+        sha256sum -c "$vault_manifest" >/dev/null
+    ) || {
+        echo "ERROR: SHA-256 verification failed against ${vault_manifest}." >&2
+        exit 1
+    }
+    echo "Verified ${total} Stage 0 seed file(s) from ${UNY_POLLEN_REPO}@${SEEDS_TAG} (zero upstream fetches)."
+    exit 0
+fi
 
 if [[ ! -f /uny/git/unypkg/lib/core.sh ]]; then
     apt-get update && apt-get install -y curl wget git zstd autoconf automake libtool gettext autopoint xz-utils bzip2 make

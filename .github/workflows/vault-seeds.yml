@@ -1,0 +1,145 @@
+name: Vault Stage 0 Seeds
+
+on:
+    workflow_dispatch:
+        inputs:
+            toolchain_source:
+                description: "LFS branch to collect and vault"
+                type: choice
+                options:
+                    - "stable-lfs"
+                    - "trunk-lfs"
+                default: "stable-lfs"
+            archive_format:
+                description: "Archive compression format"
+                type: choice
+                options:
+                    - "zst"
+                    - "xz"
+                default: "zst"
+            force:
+                description: "Overwrite an existing immutable seeds-<lfs_ref>-<fmt> release in unypkg/pollen"
+                type: boolean
+                default: false
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+    UNY_POLLEN_REPO: "unypkg/pollen"
+
+jobs:
+    vault:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout root
+              uses: actions/checkout@v7
+              with:
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+
+            - name: Checkout unypkg (release)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/unypkg
+                  ref: release
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _unypkg
+
+            - name: Checkout tree tend/ (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  sparse-checkout: tend
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
+
+            - name: Resolve immutable seeds tag
+              id: meta
+              run: |
+                  lfs_ref="pinned"
+                  if [ -f .lfs-state ]; then
+                    sig="$(grep '^toolchain_sig=' .lfs-state | cut -d= -f2- || true)"
+                    [ -n "$sig" ] && lfs_ref="${sig%%|*}"
+                  fi
+                  if [ "${{ inputs.toolchain_source }}" = "trunk-lfs" ]; then
+                    lfs_ref="trunk"
+                  fi
+                  tag="seeds-${lfs_ref}-${{ inputs.archive_format }}"
+                  echo "lfs_ref=${lfs_ref}" >> "$GITHUB_OUTPUT"
+                  echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+            - name: Check if immutable vault release already exists
+              id: exists
+              run: |
+                  tag="${{ steps.meta.outputs.tag }}"
+                  if gh release view "$tag" -R "$UNY_POLLEN_REPO" >/dev/null 2>&1; then
+                    echo "present=true" >> "$GITHUB_OUTPUT"
+                    echo "Release ${UNY_POLLEN_REPO}@${tag} already exists."
+                  else
+                    echo "present=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Collect Stage 0 sources from upstream (collect mode)
+              if: ${{ steps.exists.outputs.present != 'true' || inputs.force }}
+              run: |
+                  mkdir -p "$PWD/_sources_cache/sources"
+                  chmod +x unypkg-root-0-seeds.bash
+                  sudo env \
+                    UNY="$PWD/_sources_cache" \
+                    UNY_UNYPKG_DIR="$PWD/_unypkg" \
+                    UNY_TREE_DIR="$PWD/_tree" \
+                    UNY_AUTO_PAT="$UNY_AUTO_PAT" \
+                    GH_TOKEN="$GH_TOKEN" \
+                    UNY_SEEDS_MODE="collect" \
+                    UNY_TEST_MODE="no" \
+                    UNY_CREATE_REPOS="no" \
+                    UNY_CHECK_NEWER="no" \
+                    UNY_RUN_TESTS="no" \
+                    UNY_ARCHIVE_FORMAT="${{ inputs.archive_format }}" \
+                    UNY_UNYPKG_REF="release" \
+                    UNY_TOOLCHAIN_SOURCE="${{ inputs.toolchain_source }}" \
+                    ./unypkg-root-0-seeds.bash
+                  sudo chown -R "$(id -u):$(id -g)" "$PWD/_sources_cache/sources"
+
+            - name: Generate manifest and publish immutable release to unypkg/pollen
+              if: ${{ steps.exists.outputs.present != 'true' || inputs.force }}
+              run: |
+                  tag="${{ steps.meta.outputs.tag }}"
+                  src_dir="$PWD/_sources_cache/sources"
+                  (
+                    cd "$src_dir"
+                    find . -maxdepth 1 -type f -printf '%f\n' | sort | xargs sha256sum
+                  ) > seeds-manifest.sha256
+                  count="$(wc -l < seeds-manifest.sha256 | tr -d ' ')"
+                  cat > seeds-vault.env <<EOF
+                  SEEDS_TAG=${tag}
+                  LFS_REF=${{ steps.meta.outputs.lfs_ref }}
+                  ARCHIVE_FORMAT=${{ inputs.archive_format }}
+                  POLLEN_REPO=${UNY_POLLEN_REPO}
+                  SEED_COUNT=${count}
+                  EOF
+                  cp -f seeds-manifest.sha256 "${src_dir}/seeds-manifest.sha256"
+
+                  if [ "${{ inputs.force }}" = "true" ] && [ "${{ steps.exists.outputs.present }}" = "true" ]; then
+                    gh release delete "$tag" -R "$UNY_POLLEN_REPO" -y
+                  fi
+                  mapfile -t assets < <(find "$src_dir" -maxdepth 1 -type f | sort)
+                  gh release create "$tag" -R "$UNY_POLLEN_REPO" --draft \
+                    --title "Stage 0 Seeds (${{ steps.meta.outputs.lfs_ref }}, ${{ inputs.archive_format }})" \
+                    --notes "Immutable SHA-256-verified Stage 0 bootstrap seeds for unypkg/root (${count} files)." \
+                    "${assets[@]}"
+                  gh release edit "$tag" -R "$UNY_POLLEN_REPO" --draft=false
+                  echo "Published ${UNY_POLLEN_REPO}@${tag} (${count} files)."
+
+            - name: Commit seeds-vault.env and seeds-manifest.sha256
+              if: ${{ steps.exists.outputs.present != 'true' || inputs.force }}
+              run: |
+                  git config user.name "uny-auto"
+                  git config user.email "uny-auto@unyqly.com"
+                  git add seeds-vault.env seeds-manifest.sha256
+                  if ! git diff --cached --quiet; then
+                    git commit -m "chore(seeds): pin ${{ steps.meta.outputs.tag }} manifest in unypkg/pollen"
+                    git push origin HEAD:main
+                  fi

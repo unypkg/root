@@ -26,6 +26,7 @@ shellcheck -S warning unypkg-root-*.bash
 - **`UNY_PUBLISH_RELEASE` chroot guard:** Both `UNY_TEST_MODE=yes` and production `else` branches of `gh release create` must sit inside `if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]` so self-hosted `unyc` chroot runs (`UNY_PUBLISH_RELEASE=no`) never call `gh`.
 - **No CDN lag / seedling overwrite for `pollinate.sh`:** `unypkg-root-grow-seedling-and-sapling.yml` sparse-checkouts `unypkg/tree` (`tend/`) to `_tree` and passes `UNY_TREE_DIR="$PWD/_tree"`. In `unypkg-root-2-grow-sapling.bash`, re-copy `$UNY_TREE_DIR/tend/pollinate.sh` **after** extracting the seedling tarball so the tarball's baked copy never overwrites it.
 - **Seed `/uny/cache` from `_tree/harvest` in `grow-trunk`:** A fresh `sapling` rootfs does not yet contain `rsign2`, so `unypkg-root-3-grow-trunk.bash` copies `_tree/harvest/*.idx*` into `/uny/cache/` before running `unyp upgrade` / `unyp install`.
+- **Stage 0 pollen vault (`UNY_SEEDS_MODE=vault`):** `unypkg-root-0-seeds.bash` defaults to `vault` mode, fetching every Stage 0 tarball/patch strictly from `unypkg/pollen` (`seeds-vault.env` + `seeds-manifest.sha256`) with SHA-256 verification and zero upstream mirror fetches. Only `.github/workflows/vault-seeds.yml` runs `UNY_SEEDS_MODE=collect`.
 
 ## Documentation & Context Maintenance
 - Always read [docs/INDEX.md](docs/INDEX.md) first when touching a subsystem, then load only the specific `docs/*.md` file you need.
