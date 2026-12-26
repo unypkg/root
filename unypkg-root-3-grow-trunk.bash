@@ -104,6 +104,20 @@ export UNY_TREE_REPO="${UNY_TREE_REPO:-unypkg/tree}"
 export UNY_TREE_REF="${UNY_TREE_REF:-main}"
 export UNY_FRUITS_REPO="${UNY_FRUITS_REPO:-unypkg/fruits}"
 
+# Seed /uny/cache from checked-out UNY_TREE_DIR/harvest so bootstrap works
+# even before rsign2 is installed inside a fresh sapling rootfs.
+if [[ -n "${UNY_TREE_DIR:-}" && -d "${UNY_TREE_DIR}/harvest" ]]; then
+    mkdir -p /uny/cache
+    for idx_f in fresh-fruits.idx fresh-fruits.idx.minisig stored-fruits.idx stored-fruits.idx.minisig; do
+        if [[ -s "${UNY_TREE_DIR}/harvest/${idx_f}" ]]; then
+            cp -f "${UNY_TREE_DIR}/harvest/${idx_f}" "/uny/cache/${idx_f}"
+        fi
+    done
+    if [[ -s /uny/cache/fresh-fruits.idx ]]; then
+        cp -f /uny/cache/fresh-fruits.idx /uny/cache/fruits.idx
+    fi
+fi
+
 if [[ "${UNY_UPGRADE_PACKAGES:-yes}" == "yes" ]]; then
     echo ">>> Running unyp upgrade..."
     /uny/pkg/unypkg/bin/unyp upgrade || true
