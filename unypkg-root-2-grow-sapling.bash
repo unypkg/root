@@ -1561,8 +1561,9 @@ if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
             done
             sapling_tag="sapling-test-${ym_prefix}-b${b_num}"
         fi
-        gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --prerelease --generate-notes \
+        gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --draft --prerelease --generate-notes \
             "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
+        gh -R "$UNY_TEST_REPO" release edit "$sapling_tag" --draft=false
     else
         sapling_tag="sapling-${uny_snapshot_ver}"
         if gh -R "$UNY_TEST_REPO" release view "$sapling_tag" >/dev/null 2>&1; then
@@ -1573,7 +1574,8 @@ if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
             done
             sapling_tag="sapling-${ym_prefix}-b${b_num}"
         fi
-        gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --generate-notes \
+        gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --draft --generate-notes \
             "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
+        gh -R "$UNY_TEST_REPO" release edit "$sapling_tag" --draft=false
     fi
 fi

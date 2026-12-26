@@ -288,10 +288,11 @@ if [[ "$UNY_PUBLISH_RELEASE" == "yes" ]]; then
         tag_name="${tag_prefix}-${ym_prefix}-b${b_num}"
     fi
     if [[ "$UNY_TEST_MODE" == "yes" ]]; then
-        gh -R "$UNY_BASE_REPO" release create "$tag_name" --prerelease --target test --generate-notes \
+        gh -R "$UNY_BASE_REPO" release create "$tag_name" --draft --prerelease --target test --generate-notes \
             "$out_archive" "$verify_report" "${artifact_dir}/manifest-${snapshot_ver}.txt"
     else
-        gh -R "$UNY_BASE_REPO" release create "$tag_name" --target main --generate-notes \
+        gh -R "$UNY_BASE_REPO" release create "$tag_name" --draft --target main --generate-notes \
             "$out_archive" "$verify_report" "${artifact_dir}/manifest-${snapshot_ver}.txt"
     fi
+    gh -R "$UNY_BASE_REPO" release edit "$tag_name" --draft=false
 fi
