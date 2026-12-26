@@ -9,6 +9,7 @@
 
 ## Context Log (Reverse-Chronological)
 
+- **2026-12-26** — Sparse-checked out `unypkg/tree` `tend/` to `_tree` and passed `UNY_TREE_DIR` across `collect-sources`, `grow-seedling`, and `grow-sapling` in `unypkg-root-grow-seedling-and-sapling.yml` to eliminate `raw.githubusercontent.com` CDN lag on `pollinate.sh`.
 - **2026-12-25** — Wrapped production `gh release create` branches in `unypkg-root-1-grow-seedling.bash` and `unypkg-root-2-grow-sapling.bash` with `UNY_PUBLISH_RELEASE=yes && -n GH_TOKEN` so self-host `unyc` chroot builds never invoke `gh`.
 - **2026-12-25** — Removed `trigger_tree_full` input and `grow-tree.yml` callback from `.github/workflows/unypkg-root-grow-trunk.yml` to enforce strict one-way `tree` → `root` trunk refreshes.
 - **2026-12-19** — Reverted experimental `lug` build/publish commit (`de31ec8`, reverting `4aedd92`). `lug` is not built by `root` on `main`.

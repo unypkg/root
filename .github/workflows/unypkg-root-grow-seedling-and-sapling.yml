@@ -87,6 +87,15 @@ jobs:
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _unypkg
 
+            - name: Checkout tree tend/ (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  sparse-checkout: tend
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
+
             - name: Restore / save cached sources
               id: sources-cache
               uses: actions/cache@v6
@@ -104,6 +113,7 @@ jobs:
                   sudo env \
                     UNY="$PWD/_sources_cache" \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
+                    UNY_TREE_DIR="$PWD/_tree" \
                     UNY_AUTO_PAT="$UNY_AUTO_PAT" \
                     GH_TOKEN="$GH_TOKEN" \
                     UNY_TEST_MODE="$UNY_TEST_MODE" \
@@ -131,6 +141,15 @@ jobs:
                   ref: ${{ inputs.unypkg_ref }}
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _unypkg
+
+            - name: Checkout tree tend/ (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  sparse-checkout: tend
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
 
             - name: Restore sources from cache
               uses: actions/cache/restore@v6
@@ -215,7 +234,7 @@ jobs:
                     sudo rm -rf /uny-host/uny && sudo mkdir -p /uny-host/uny /uny-host/artifacts /uny-host/build /uny-target/pkg /uny-target/git/tree/tend /uny-host/etc/ssl/certs
                     sudo cp -L /etc/resolv.conf /uny-host/etc/resolv.conf 2>/dev/null || true
                     sudo cp -L /etc/ssl/certs/ca-certificates.crt /uny-host/etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
-                    curl -fsSL "https://raw.githubusercontent.com/unypkg/tree/main/tend/pollinate.sh" | sudo tee /uny-target/git/tree/tend/pollinate.sh >/dev/null
+                    sudo cp -a "$PWD/_tree/tend/pollinate.sh" /uny-target/git/tree/tend/pollinate.sh
                     sudo mount --bind /uny-target /uny-host/uny
                     sudo mount --bind /uny-host/pkg /uny-target/pkg
                     sudo mount --bind "$PWD/artifacts" /uny-host/artifacts
@@ -265,6 +284,7 @@ jobs:
                     chmod +x unypkg-root-1-grow-seedling.bash
                     sudo env \
                       UNY_UNYPKG_DIR="$PWD/_unypkg" \
+                      UNY_TREE_DIR="$PWD/_tree" \
                       UNY_ARTIFACT_DIR="$PWD/artifacts" \
                       UNY_SEPARATE_SOURCES="yes" \
                       UNY_AUTO_PAT="$UNY_AUTO_PAT" \
@@ -307,6 +327,15 @@ jobs:
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _unypkg
 
+            - name: Checkout tree tend/ (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  sparse-checkout: tend
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
+
             - name: Restore sources from cache
               uses: actions/cache/restore@v6
               with:
@@ -331,6 +360,7 @@ jobs:
                   chmod +x unypkg-root-2-grow-sapling.bash
                   sudo env \
                     UNY_UNYPKG_DIR="$PWD/_unypkg" \
+                    UNY_TREE_DIR="$PWD/_tree" \
                     UNY_ARTIFACT_DIR="$PWD/artifacts" \
                     UNY_SOURCES_DIR="$PWD/_sources_cache/sources" \
                     UNY_SEEDLING_ARCHIVE="$SEEDLING_ARCHIVE" \
