@@ -719,35 +719,43 @@ fi
 ######################################################################################################################
 ### MPFR
 pkgname="mpfr"
-pkggit="https://gitlab.inria.fr/mpfr/mpfr.git refs/tags/[0-9.]*"
-gitdepth="--depth=1"
+if [[ ! -s "vdet-${pkgname}" ]]; then
+    pkggit="https://gitlab.inria.fr/mpfr/mpfr.git refs/tags/[0-9.]*"
+    gitdepth="--depth=1"
 
-### Get version info from git remote
-# shellcheck disable=SC2086
-latest_head="$(git ls-remote --refs --tags --sort="v:refname" $pkggit | grep -E "[0-9]([.0-9]+)+$" | tail -n 1)"
-latest_ver="$(echo "$latest_head" | cut --delimiter='/' --fields=3)"
-latest_commit_id="$(echo "$latest_head" | cut --fields=1)"
+    ### Get version info from git remote
+    # shellcheck disable=SC2086
+    latest_head="$(git ls-remote --refs --tags --sort="v:refname" $pkggit | grep -E "[0-9]([.0-9]+)+$" | tail -n 1)"
+    latest_ver="$(echo "$latest_head" | cut --delimiter='/' --fields=3)"
+    latest_commit_id="$(echo "$latest_head" | cut --fields=1)"
 
-repo_clone_version_archive "autoreconf -i"
+    repo_clone_version_archive "autoreconf -i"
+else
+    echo "Using prefilled pollen archive for ${pkgname}."
+fi
 
 ######################################################################################################################
 ### MPC
 pkgname="mpc"
-pkggit="https://gitlab.inria.fr/mpc/mpc.git refs/tags/[0-9.]*"
-gitdepth="--depth=1"
+if [[ ! -s "vdet-${pkgname}" ]]; then
+    pkggit="https://gitlab.inria.fr/mpc/mpc.git refs/tags/[0-9.]*"
+    gitdepth="--depth=1"
 
-### Get version info from git remote
-# shellcheck disable=SC2086
-latest_head="$(git ls-remote --refs --tags --sort="v:refname" $pkggit | grep -E "[0-9]([.0-9]+)+$" | tail -n 1)"
-latest_ver="$(echo "$latest_head" | cut --delimiter='/' --fields=3)"
-latest_commit_id="$(echo "$latest_head" | cut --fields=1)"
+    ### Get version info from git remote
+    # shellcheck disable=SC2086
+    latest_head="$(git ls-remote --refs --tags --sort="v:refname" $pkggit | grep -E "[0-9]([.0-9]+)+$" | tail -n 1)"
+    latest_ver="$(echo "$latest_head" | cut --delimiter='/' --fields=3)"
+    latest_commit_id="$(echo "$latest_head" | cut --fields=1)"
 
-check_for_repo_and_create
+    check_for_repo_and_create
 
-rm -f mpc-*.tar.zst
-wget https://ftp.gnu.org/gnu/mpc/mpc-"$latest_ver".tar.xz
+    rm -f mpc-*.tar.zst
+    wget https://ftp.gnu.org/gnu/mpc/mpc-"$latest_ver".tar.xz
 
-version_details
+    version_details
+else
+    echo "Using prefilled pollen archive for ${pkgname}."
+fi
 
 ######################################################################################################################
 ### Attr

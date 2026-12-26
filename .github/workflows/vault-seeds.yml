@@ -46,12 +46,14 @@ jobs:
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _unypkg
 
-            - name: Checkout tree tend/ (main)
+            - name: Checkout tree tend/ + harvest/ (main)
               uses: actions/checkout@v7
               with:
                   repository: unypkg/tree
                   ref: main
-                  sparse-checkout: tend
+                  sparse-checkout: |
+                      tend
+                      harvest
                   token: ${{ secrets.UNY_AUTO_PAT }}
                   path: _tree
 
@@ -80,6 +82,50 @@ jobs:
                   else
                     echo "present=false" >> "$GITHUB_OUTPUT"
                   fi
+
+            - name: Prefill Stage 0 cache from existing unypkg/pollen assets
+              if: ${{ steps.exists.outputs.present != 'true' || inputs.force }}
+              run: |
+                  mkdir -p "$PWD/_sources_cache/sources"
+                  python3 - "$PWD/_tree/harvest/pollen.idx" "$PWD/_sources_cache/sources" "$UNY_POLLEN_REPO" <<'PY'
+                  import os, re, subprocess, sys, hashlib
+
+                  idx_path, out_dir, pollen_repo = sys.argv[1:4]
+                  seeds_text = open("unypkg-root-0-seeds.bash", encoding="utf-8").read()
+                  seed_pkgs = set(re.findall(r'^\s*pkgname="([^"]+)"', seeds_text, re.M))
+
+                  latest = {}
+                  text = open(idx_path, encoding="utf-8").read().strip()
+                  for block in text.split("\n\n"):
+                      d = dict(line.split(":", 1) for line in block.splitlines() if ":" in line)
+                      p = d.get("P", "")
+                      if p in seed_pkgs and d.get("F") and d.get("V"):
+                          latest[p] = d
+
+                  for p in sorted(latest):
+                      d = latest[p]
+                      fname = d["F"]
+                      ver = d["V"]
+                      cid = d.get("C", "")
+                      want_sha = d.get("H", "")
+                      dest = os.path.join(out_dir, fname)
+                      url = f"https://github.com/{pollen_repo}/releases/download/{p}/{fname}"
+                      rc = subprocess.run(["curl", "-4", "-fsSL", "--retry", "3", "--retry-delay", "2", url, "-o", dest]).returncode
+                      if rc != 0:
+                          print(f"WARN: could not prefill {p}/{fname} from {pollen_repo}")
+                          if os.path.exists(dest):
+                              os.remove(dest)
+                          continue
+                      if want_sha:
+                          got = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+                          if got != want_sha:
+                              print(f"WARN: sha256 mismatch for {p}/{fname}; removing")
+                              os.remove(dest)
+                              continue
+                      with open(os.path.join(out_dir, f"vdet-{p}"), "w", encoding="utf-8") as vf:
+                          vf.write(f"{ver}\n{cid}\n")
+                      print(f"Prefilled from pollen: {p} ({ver}) -> {fname}")
+                  PY
 
             - name: Collect Stage 0 sources from upstream (collect mode)
               if: ${{ steps.exists.outputs.present != 'true' || inputs.force }}
