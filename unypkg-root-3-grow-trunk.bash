@@ -248,9 +248,9 @@ echo "--- canary: pkg-config ---"
 pkg-config --version
 
 echo "--- canary: gcc C test ---"
-glibc_dir="$(find /uny/pkg/glibc -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-lah_dir="$(find /uny/pkg/linux-api-headers -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-gcc_dir="$(find /uny/pkg/gcc -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+glibc_dir="$(find /uny/pkg/glibc -mindepth 1 -maxdepth 1 -type d -exec test -f '{}/include/stdio.h' ';' -print | sort -V | tail -n 1)"
+lah_dir="$(find /uny/pkg/linux-api-headers -mindepth 1 -maxdepth 1 -type d -exec test -d '{}/include/linux' ';' -print | sort -V | tail -n 1)"
+gcc_dir="$(find /uny/pkg/gcc -mindepth 1 -maxdepth 1 -type d -exec test -d '{}/lib' ';' -print | sort -V | tail -n 1)"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 printf '#include <stdio.h>\nint main(void) { puts("canary-c-ok"); return 0; }\n' > "$tmpdir/t.c"
