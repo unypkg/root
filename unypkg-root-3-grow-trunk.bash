@@ -162,7 +162,7 @@ for gen_dir in /uny/ver/*; do
   [ "$gen_name" = "$active_gen" ] && continue
   rm -rf -- "$gen_dir"
 done
-/uny/pkg/unypkg/bin/unyp gc 1
+/uny/pkg/unypkg/bin/unyp gc 1 || true
 EOFUNY_PRUNE
 
 artifact_dir="${UNY_ARTIFACT_DIR:-$PWD/artifacts}"
