@@ -9,6 +9,7 @@
 
 ## Context Log (Reverse-Chronological)
 
+- **2026-12-26** — Seeded `meta/splits` with `run` for monolithic `sapling` package dirs lacking `meta/splits` / `meta/parts` in `unypkg-root-3-grow-trunk.bash` before overlaying split fruits so `unyp verify` does not lose `:run`.
 - **2026-12-26** — Published `seedling`, `sapling`, and `trunk` releases atomically as `--draft` then `gh release edit --draft=false` so downstream `grow-fruit.yml` runs never see an in-flight archive upload.
 - **2026-12-26** — Seeded `/uny/cache/` from `$UNY_TREE_DIR/harvest/` in `unypkg-root-3-grow-trunk.bash` before `unyp upgrade` / `unyp install` so fresh `sapling` rootfs builds bootstrap cleanly without requiring `rsign2` beforehand.
 - **2026-12-26** — Re-copied `$UNY_TREE_DIR/tend/pollinate.sh` after extracting the seedling tarball in `unypkg-root-2-grow-sapling.bash` so the tarball's stale `pollinate.sh` cannot overwrite the checked-out version.

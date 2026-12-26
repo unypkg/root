@@ -118,6 +118,18 @@ if [[ -n "${UNY_TREE_DIR:-}" && -d "${UNY_TREE_DIR}/harvest" ]]; then
     fi
 fi
 
+# Preserve :run split identity for monolithic sapling packages before overlaying split fruits
+# (prevents unyp from creating a meta/splits file containing only lib/dev and losing run).
+for pdir in /uny/pkg/*/*; do
+    [[ -d "$pdir" ]] || continue
+    pkg_name="$(basename "$(dirname "$pdir")")"
+    [[ "$pkg_name" == "unypkg" ]] && continue
+    if [[ ! -s "${pdir}/meta/splits" && ! -s "${pdir}/meta/parts" ]]; then
+        mkdir -p "${pdir}/meta"
+        printf 'run\n' > "${pdir}/meta/splits"
+    fi
+done
+
 if [[ "${UNY_UPGRADE_PACKAGES:-yes}" == "yes" ]]; then
     echo ">>> Running unyp upgrade..."
     /uny/pkg/unypkg/bin/unyp upgrade || true
