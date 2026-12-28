@@ -275,12 +275,11 @@ pkgname="gcc"
 unpack_cd
 
 ### Additional packages
-tar --auto-compress -xf ../mpfr-*.tar.*
-mv -v mpfr-* mpfr
-tar --auto-compress -xf ../gmp-*.tar.*
-mv -v gmp-* gmp
-tar --auto-compress -xf ../mpc-*.tar.*
-mv -v mpc-* mpc
+for _dep in mpfr gmp mpc; do
+    _arcs=(../"${_dep}"-*.tar.*)
+    tar --auto-compress -xf "${_arcs[0]}"
+    mv -v "${_dep}"-* "${_dep}"
+done
 
 case $(uname -m) in
 x86_64)
@@ -755,12 +754,11 @@ pkgname="gcc"
 unpack_cd
 
 ### Additional packages
-tar --auto-compress -xf ../mpfr-*.tar.*
-mv -v mpfr-* mpfr
-tar --auto-compress -xf ../gmp-*.tar.*
-mv -v gmp-* gmp
-tar --auto-compress -xf ../mpc-*.tar.*
-mv -v mpc-* mpc
+for _dep in mpfr gmp mpc; do
+    _arcs=(../"${_dep}"-*.tar.*)
+    tar --auto-compress -xf "${_arcs[0]}"
+    mv -v "${_dep}"-* "${_dep}"
+done
 
 case $(uname -m) in
 x86_64)
