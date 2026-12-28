@@ -370,8 +370,7 @@ echo "rootsbindir=/usr/sbin" >configparms
     libc_cv_slibdir=/usr/lib
 
 make -j"$(nproc)"
-# Skip optional .po -> .mo compilation in Stage 1 bootstrap so self-host trunk msgfmt without iconv() never aborts glibc install.
-make DESTDIR="$UNY" MSGFMT=true install
+make DESTDIR="$UNY" install
 
 sed '/RTLDLIST=/s@/usr@@g' -i "$UNY"/usr/bin/ldd
 
@@ -695,7 +694,6 @@ unpack_cd
     --host="$UNY_TGT" \
     --build="$(build-aux/config.guess)" \
     --disable-static \
-    --disable-nls \
     --docdir=/usr/share/doc/xz
 
 make -j"$(nproc)"
