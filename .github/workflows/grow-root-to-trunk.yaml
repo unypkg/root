@@ -66,6 +66,9 @@ on:
                     - "pinned"
                 default: "stable-lfs"
 
+permissions:
+    contents: write
+
 jobs:
     collect-seeds:
         if: ${{ inputs.refresh_seeds }}
