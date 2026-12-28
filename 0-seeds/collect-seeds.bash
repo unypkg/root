@@ -28,11 +28,11 @@ export UNY_POLLEN_REPO="${UNY_POLLEN_REPO:-unypkg/pollen}"
 # Vault mode (default for builds): fetch all Stage 0 seeds strictly from immutable
 # SHA-256-verified releases in unypkg/pollen — zero upstream mirror fetches.
 if [[ "$UNY_SEEDS_MODE" == "vault" ]]; then
-    vault_dir="${UNY_SEEDS_MANIFEST_DIR:-$PWD}"
+    vault_dir="${UNY_SEEDS_MANIFEST_DIR:-$(cd "$(dirname "$0")" && pwd)}"
     vault_env="${vault_dir}/seeds-vault.env"
     vault_manifest="${vault_dir}/seeds-manifest.sha256"
     if [[ ! -s "$vault_env" || ! -s "$vault_manifest" ]]; then
-        echo "ERROR: UNY_SEEDS_MODE=vault requires ${vault_env} and ${vault_manifest}. Run vault-seeds.yml first." >&2
+        echo "ERROR: UNY_SEEDS_MODE=vault requires ${vault_env} and ${vault_manifest}. Run 0-collect-seeds.yaml first." >&2
         exit 1
     fi
     # shellcheck source=/dev/null

@@ -1,0 +1,46 @@
+name: Watch LFS Toolchain
+
+on:
+    schedule:
+        - cron: "23 3 * * *"
+    workflow_dispatch:
+        inputs:
+            toolchain_source:
+                description: "LFS branch to track for automatic rebuilds"
+                type: choice
+                options:
+                    - "stable-lfs"
+                    - "trunk-lfs"
+                default: "stable-lfs"
+            force_rebuild:
+                description: "Trigger Grow Root to Trunk even if versions are unchanged"
+                type: boolean
+                default: false
+            dry_run:
+                description: "Check only (do not update .lfs-state or dispatch rebuild)"
+                type: boolean
+                default: false
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+
+jobs:
+    watch-lfs:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            actions: write
+        steps:
+            - name: Checkout root
+              uses: actions/checkout@v7
+              with:
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+
+            - name: Check LFS versions and update .lfs-state
+              id: check
+              run: ./watch-lfs.bash "${{ inputs.toolchain_source || 'stable-lfs' }}" "${{ inputs.force_rebuild || 'false' }}" "${{ inputs.dry_run || 'false' }}"
+
+            - name: Dispatch Grow Root to Trunk
+              if: ${{ !inputs.dry_run && steps.check.outputs.changed == 'true' }}
+              run: gh workflow run grow-root-to-trunk.yaml -f build_mode=self-hosted -f refresh_seeds=true -f toolchain_source="${{ inputs.toolchain_source || 'stable-lfs' }}" -f unypkg_ref=release -f test_mode=false

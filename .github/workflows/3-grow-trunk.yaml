@@ -1,4 +1,4 @@
-name: Grow Trunk (Refresh Root + Fruits)
+name: 3 - Grow Trunk
 
 on:
     schedule:
@@ -32,6 +32,29 @@ on:
                 description: "Publish release to unypkg/root"
                 type: boolean
                 default: true
+    workflow_call:
+        inputs:
+            test_mode:
+                type: boolean
+                default: false
+            unypkg_ref:
+                type: string
+                default: "release"
+            upgrade_packages:
+                type: boolean
+                default: true
+            trunk_fruits_override:
+                type: string
+                default: ""
+            release_prefix:
+                type: string
+                default: "trunk"
+            publish_release:
+                type: boolean
+                default: true
+        secrets:
+            UNY_AUTO_PAT:
+                required: true
 
 env:
     UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
@@ -41,7 +64,8 @@ jobs:
     grow-trunk:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v7
+            - name: Checkout root
+              uses: actions/checkout@v7
 
             - name: Checkout unypkg (${{ inputs.unypkg_ref || 'release' }})
               uses: actions/checkout@v7
@@ -63,43 +87,12 @@ jobs:
               id: assortment
               env:
                   TRUNK_FRUITS_OVERRIDE: ${{ inputs.trunk_fruits_override }}
-              run: |
-                  if [ -n "${TRUNK_FRUITS_OVERRIDE:-}" ]; then
-                    specs="$TRUNK_FRUITS_OVERRIDE"
-                    echo "Using workflow_dispatch trunk_fruits_override."
-                  elif [ -f "_tree/assortments/trunk.fruits" ]; then
-                    specs="$(awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' _tree/assortments/trunk.fruits | tr '\n' ' ' | sed 's/ $//')"
-                    echo "Loaded _tree/assortments/trunk.fruits (unypkg/tree@main)."
-                  else
-                    specs="$(curl -fsSL --retry 4 --retry-delay 3 https://raw.githubusercontent.com/unypkg/tree/main/assortments/trunk.fruits | awk '{ sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); if ($0 != "") print $0 }' | tr '\n' ' ' | sed 's/ $//')"
-                    echo "Fetched assortments/trunk.fruits from unypkg/tree@main."
-                  fi
-                  if [ -z "$specs" ]; then
-                    echo "ERROR: Failed to resolve non-empty assortments/trunk.fruits." >&2
-                    exit 1
-                  fi
-                  echo "Resolved trunk fruits: $specs"
-                  echo "trunk_fruits=$specs" >> "$GITHUB_OUTPUT"
+              run: ./3-trunk/resolve-assortment.bash
 
             - name: Grow trunk rootfs
               run: |
                   mkdir -p "$PWD/artifacts"
-                  chmod +x unypkg-root-3-grow-trunk.bash
-                  sudo env \
-                    UNY_AUTO_PAT="$UNY_AUTO_PAT" \
-                    GH_TOKEN="$GH_TOKEN" \
-                    GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" \
-                    UNY_TEST_MODE="${{ github.event_name == 'schedule' && 'no' || (inputs.test_mode && 'yes' || 'no') }}" \
-                    UNY_BASE_REPO="unypkg/root" \
-                    UNY_UNYPKG_DIR="$PWD/_unypkg" \
-                    UNY_UNYPKG_REF="${{ inputs.unypkg_ref || 'release' }}" \
-                    UNY_TREE_DIR="$PWD/_tree" \
-                    UNY_UPGRADE_PACKAGES="${{ github.event_name == 'schedule' && 'yes' || (inputs.upgrade_packages && 'yes' || 'no') }}" \
-                    UNY_TRUNK_FRUITS="${{ steps.assortment.outputs.trunk_fruits }}" \
-                    UNY_RELEASE_PREFIX="${{ inputs.release_prefix || 'trunk' }}" \
-                    UNY_PUBLISH_RELEASE="${{ github.event_name == 'schedule' && 'yes' || (inputs.publish_release && 'yes' || 'no') }}" \
-                    UNY_ARTIFACT_DIR="$PWD/artifacts" \
-                    ./unypkg-root-3-grow-trunk.bash
+                  sudo env UNY_AUTO_PAT="$UNY_AUTO_PAT" GH_TOKEN="$GH_TOKEN" GITHUB_RUN_NUMBER="$GITHUB_RUN_NUMBER" UNY_TEST_MODE="${{ github.event_name == 'schedule' && 'no' || (inputs.test_mode && 'yes' || 'no') }}" UNY_BASE_REPO="unypkg/root" UNY_UNYPKG_DIR="$PWD/_unypkg" UNY_UNYPKG_REF="${{ inputs.unypkg_ref || 'release' }}" UNY_TREE_DIR="$PWD/_tree" UNY_UPGRADE_PACKAGES="${{ github.event_name == 'schedule' && 'yes' || (inputs.upgrade_packages && 'yes' || 'no') }}" UNY_TRUNK_FRUITS="${{ steps.assortment.outputs.trunk_fruits }}" UNY_RELEASE_PREFIX="${{ inputs.release_prefix || 'trunk' }}" UNY_PUBLISH_RELEASE="${{ github.event_name == 'schedule' && 'yes' || (inputs.publish_release && 'yes' || 'no') }}" UNY_ARTIFACT_DIR="$PWD/artifacts" ./3-trunk/grow-trunk.bash
 
             - name: Upload trunk artifacts
               if: ${{ always() }}

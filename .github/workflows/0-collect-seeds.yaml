@@ -1,0 +1,99 @@
+name: 0 - Collect Seeds
+
+on:
+    workflow_dispatch:
+        inputs:
+            toolchain_source:
+                description: "LFS branch to collect and vault"
+                type: choice
+                options:
+                    - "stable-lfs"
+                    - "trunk-lfs"
+                default: "stable-lfs"
+            archive_format:
+                description: "Archive compression format"
+                type: choice
+                options:
+                    - "zst"
+                    - "xz"
+                default: "zst"
+            force:
+                description: "Overwrite an existing immutable seeds-<lfs_ref>-<fmt> release in unypkg/pollen"
+                type: boolean
+                default: false
+    workflow_call:
+        inputs:
+            toolchain_source:
+                type: string
+                default: "stable-lfs"
+            archive_format:
+                type: string
+                default: "zst"
+            force:
+                type: boolean
+                default: false
+        secrets:
+            UNY_AUTO_PAT:
+                required: true
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+    UNY_POLLEN_REPO: "unypkg/pollen"
+
+jobs:
+    collect-seeds:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout root
+              uses: actions/checkout@v7
+              with:
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+
+            - name: Checkout unypkg (release)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/unypkg
+                  ref: release
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _unypkg
+
+            - name: Checkout tree tend/ + harvest/ (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  sparse-checkout: |
+                      tend
+                      harvest
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
+
+            - name: Resolve immutable seeds tag
+              id: meta
+              run: ./0-seeds/resolve-seeds-tag.bash "${{ inputs.toolchain_source }}" "${{ inputs.archive_format }}"
+
+            - name: Prefill Stage 0 cache from unypkg/pollen
+              if: ${{ steps.meta.outputs.present != 'true' || inputs.force }}
+              run: python3 ./0-seeds/prefill-seeds.py ./0-seeds/collect-seeds.bash ./_tree/harvest/pollen.idx ./_sources_cache/sources "$UNY_POLLEN_REPO"
+
+            - name: Collect Stage 0 sources from upstream
+              if: ${{ steps.meta.outputs.present != 'true' || inputs.force }}
+              run: |
+                  mkdir -p "$PWD/_sources_cache/sources"
+                  sudo env UNY="$PWD/_sources_cache" UNY_UNYPKG_DIR="$PWD/_unypkg" UNY_TREE_DIR="$PWD/_tree" UNY_AUTO_PAT="$UNY_AUTO_PAT" GH_TOKEN="$GH_TOKEN" UNY_SEEDS_MODE="collect" UNY_TEST_MODE="no" UNY_CREATE_REPOS="no" UNY_CHECK_NEWER="no" UNY_RUN_TESTS="no" UNY_ARCHIVE_FORMAT="${{ inputs.archive_format }}" UNY_UNYPKG_REF="release" UNY_TOOLCHAIN_SOURCE="${{ inputs.toolchain_source }}" ./0-seeds/collect-seeds.bash
+                  sudo chown -R "$(id -u):$(id -g)" "$PWD/_sources_cache/sources"
+
+            - name: Publish immutable release to unypkg/pollen
+              if: ${{ steps.meta.outputs.present != 'true' || inputs.force }}
+              run: ./0-seeds/publish-seeds.bash "${{ steps.meta.outputs.tag }}" "${{ steps.meta.outputs.lfs_ref }}" "${{ inputs.archive_format }}" "$PWD/_sources_cache/sources" "${{ inputs.force }}" "${{ steps.meta.outputs.present }}"
+
+            - name: Commit updated seeds manifest
+              if: ${{ steps.meta.outputs.present != 'true' || inputs.force }}
+              run: |
+                  git config user.name "uny-auto"
+                  git config user.email "uny-auto@unyqly.com"
+                  git add 0-seeds/seeds-vault.env 0-seeds/seeds-manifest.sha256
+                  git diff --cached --quiet || (git commit -m "chore(seeds): pin ${{ steps.meta.outputs.tag }} manifest in unypkg/pollen" && git push origin HEAD:main)

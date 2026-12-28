@@ -1,0 +1,122 @@
+name: 2 - Grow Sapling
+
+on:
+    workflow_dispatch:
+        inputs:
+            test_mode:
+                description: "Publish prerelease (sapling-test-*) instead of production release"
+                type: boolean
+                default: false
+            run_tests:
+                description: "Upstream make check level (no, core, yes)"
+                type: choice
+                options:
+                    - "no"
+                    - "core"
+                    - "yes"
+                default: "no"
+            archive_format:
+                description: "Archive compression format"
+                type: choice
+                options:
+                    - "zst"
+                    - "xz"
+                default: "zst"
+            publish_release:
+                description: "Publish sapling release to target repo"
+                type: boolean
+                default: true
+            test_repo:
+                description: "GitHub repository for releases"
+                type: string
+                default: "unypkg/root"
+            unypkg_ref:
+                description: "Branch/ref of unypkg/unypkg to use"
+                type: string
+                default: "release"
+            use_seedling_artifact:
+                description: "Download seedling-rootfs artifact instead of latest release"
+                type: boolean
+                default: false
+    workflow_call:
+        inputs:
+            test_mode:
+                type: boolean
+                default: false
+            run_tests:
+                type: string
+                default: "no"
+            archive_format:
+                type: string
+                default: "zst"
+            publish_release:
+                type: boolean
+                default: true
+            test_repo:
+                type: string
+                default: "unypkg/root"
+            unypkg_ref:
+                type: string
+                default: "release"
+            use_seedling_artifact:
+                type: boolean
+                default: false
+        secrets:
+            UNY_AUTO_PAT:
+                required: true
+
+env:
+    UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
+    GH_TOKEN: ${{ secrets.UNY_AUTO_PAT }}
+    UNY_TEST_MODE: ${{ inputs.test_mode && 'yes' || 'no' }}
+    UNY_TEST_REPO: ${{ inputs.test_repo }}
+    UNY_RUN_TESTS: ${{ inputs.run_tests }}
+    UNY_ARCHIVE_FORMAT: ${{ inputs.archive_format }}
+    UNY_PUBLISH_RELEASE: ${{ inputs.publish_release && 'yes' || 'no' }}
+    UNY_UNYPKG_REF: ${{ inputs.unypkg_ref }}
+
+jobs:
+    grow-sapling:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout root
+              uses: actions/checkout@v7
+
+            - name: Checkout unypkg (${{ inputs.unypkg_ref }})
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/unypkg
+                  ref: ${{ inputs.unypkg_ref }}
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _unypkg
+
+            - name: Checkout tree tend/ (main)
+              uses: actions/checkout@v7
+              with:
+                  repository: unypkg/tree
+                  ref: main
+                  sparse-checkout: tend
+                  token: ${{ secrets.UNY_AUTO_PAT }}
+                  path: _tree
+
+            - name: Fetch vaulted Stage 0 seeds from unypkg/pollen
+              run: sudo env UNY="$PWD/_sources_cache" UNY_SEEDS_MODE="vault" UNY_SEEDS_MANIFEST_DIR="$PWD/0-seeds" ./0-seeds/collect-seeds.bash
+
+            - name: Download Seedling artifact (when requested)
+              if: ${{ inputs.use_seedling_artifact }}
+              uses: actions/download-artifact@v8
+              with:
+                  name: seedling-rootfs
+                  path: _seedling
+
+            - name: Run Sapling
+              run: ./2-sapling/run-sapling.bash
+
+            - name: Upload Sapling outputs (on failure or when release publishing is off)
+              if: ${{ failure() || !inputs.publish_release }}
+              uses: actions/upload-artifact@v7
+              with:
+                  name: sapling-outputs
+                  path: artifacts/*
+                  compression-level: 0
+                  retention-days: 14

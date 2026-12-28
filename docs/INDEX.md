@@ -9,6 +9,7 @@
 
 ## Context Log (Reverse-Chronological)
 
+- **2026-12-28** — Reorganized `unypkg/root` into stage folders (`0-seeds/`, `1-seedling/`, `2-sapling/`, `3-trunk/`), dropped `unypkg-root-` prefixes, extracted all inline scripts/heredocs (incl. `0-seeds/prefill-seeds.py`, `1-seedling/run-seedling.bash`, `watch-lfs.bash`), and split workflows into thin orchestrators (`0-collect-seeds.yaml`, `1-grow-seedling.yaml`, `2-grow-sapling.yaml`, `3-grow-trunk.yaml`, `grow-root-to-trunk.yaml`, `watch-lfs.yaml`).
 - **2026-12-26** — Vaulted Stage 0 seeds in `unypkg/pollen`: added `.github/workflows/vault-seeds.yml` (`UNY_SEEDS_MODE=collect`) and switched `unypkg-root-0-seeds.bash` default to `UNY_SEEDS_MODE=vault` (SHA-256 verified against `seeds-manifest.sha256`, zero upstream fetches during builds).
 - **2026-12-26** — Seeded `meta/splits` with `run` for monolithic `sapling` package dirs lacking `meta/splits` / `meta/parts` in `unypkg-root-3-grow-trunk.bash` before overlaying split fruits so `unyp verify` does not lose `:run`.
 - **2026-12-26** — Published `seedling`, `sapling`, and `trunk` releases atomically as `--draft` then `gh release edit --draft=false` so downstream `grow-fruit.yml` runs never see an in-flight archive upload.
