@@ -695,6 +695,7 @@ unpack_cd
     --host="$UNY_TGT" \
     --build="$(build-aux/config.guess)" \
     --disable-static \
+    --disable-nls \
     --docdir=/usr/share/doc/xz
 
 make -j"$(nproc)"
