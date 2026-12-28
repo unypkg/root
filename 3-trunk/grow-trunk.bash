@@ -252,6 +252,14 @@ export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 export CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 export GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt
 
+echo "--- canary: /uny/nux/glibc ---"
+case "$(uname -m)" in
+    x86_64 | amd64) ld_name="ld-linux-x86-64.so.2" ;;
+    aarch64 | arm64) ld_name="ld-linux-aarch64.so.1" ;;
+    *) echo "ERROR: unsupported arch $(uname -m)" >&2; exit 1 ;;
+esac
+test -e "/uny/nux/glibc/${ld_name}"
+echo "/uny/nux/glibc/${ld_name} OK"
 echo "--- canary: rsign ---"
 rsign --version
 echo "--- canary: curl ---"
