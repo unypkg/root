@@ -91,7 +91,7 @@ env:
     UNY_TOOLCHAIN_SOURCE: ${{ inputs.toolchain_source }}
 
 jobs:
-    grow-seedling:
+    grow:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout root
@@ -117,7 +117,7 @@ jobs:
             - name: Fetch vaulted Stage 0 seeds from unypkg/pollen
               run: sudo env UNY="$PWD/_sources_cache" UNY_SEEDS_MODE="vault" UNY_SEEDS_MANIFEST_DIR="$PWD/0-seeds" ./0-seeds/collect-seeds.bash
 
-            - name: Run Seedling
+            - name: Grow Seedling
               run: ./1-seedling/run-seedling.bash
 
             - name: Upload Seedling artifact (when release publishing is off)

@@ -118,15 +118,23 @@ if [[ -n "${UNY_TREE_DIR:-}" && -d "${UNY_TREE_DIR}/harvest" ]]; then
     fi
 fi
 
-# Preserve :run split identity for monolithic sapling packages before overlaying split fruits
-# (prevents unyp from creating a meta/splits file containing only lib/dev and losing run).
+# Preserve actual split identity (run/lib/dev) for monolithic sapling packages before overlaying
+# split fruits so unyp upgrade does not downgrade toolchain packages (e.g. gcc, glibc) to :run-only.
 for pdir in /uny/pkg/*/*; do
     [[ -d "$pdir" ]] || continue
     pkg_name="$(basename "$(dirname "$pdir")")"
     [[ "$pkg_name" == "unypkg" ]] && continue
     if [[ ! -s "${pdir}/meta/splits" && ! -s "${pdir}/meta/parts" ]]; then
         mkdir -p "${pdir}/meta"
-        printf 'run\n' > "${pdir}/meta/splits"
+        {
+            printf 'run\n'
+            if [[ -n "$(find "${pdir}/lib" "${pdir}/lib64" -maxdepth 4 -name '*.so*' -print -quit 2>/dev/null || true)" ]]; then
+                printf 'lib\n'
+            fi
+            if [[ -d "${pdir}/include" || -n "$(find "${pdir}/lib" "${pdir}/lib64" -maxdepth 4 \( -name '*.a' -o -name '*.pc' \) -print -quit 2>/dev/null || true)" ]]; then
+                printf 'dev\n'
+            fi
+        } >"${pdir}/meta/splits"
     fi
 done
 

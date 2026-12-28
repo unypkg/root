@@ -42,7 +42,7 @@ env:
     UNY_POLLEN_REPO: "unypkg/pollen"
 
 jobs:
-    collect-seeds:
+    collect:
         runs-on: ubuntu-latest
         permissions:
             contents: write

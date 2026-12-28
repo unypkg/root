@@ -70,7 +70,7 @@ permissions:
     contents: write
 
 jobs:
-    collect-seeds:
+    seeds:
         if: ${{ inputs.refresh_seeds }}
         uses: ./.github/workflows/0-collect-seeds.yaml
         with:
@@ -79,9 +79,9 @@ jobs:
         secrets:
             UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
 
-    grow-seedling:
-        needs: [collect-seeds]
-        if: ${{ always() && (needs.collect-seeds.result == 'success' || needs.collect-seeds.result == 'skipped') && inputs.run_seedling }}
+    seedling:
+        needs: [seeds]
+        if: ${{ always() && (needs.seeds.result == 'success' || needs.seeds.result == 'skipped') && inputs.run_seedling }}
         uses: ./.github/workflows/1-grow-seedling.yaml
         with:
             self_host: ${{ inputs.build_mode == 'self-hosted' }}
@@ -95,9 +95,9 @@ jobs:
         secrets:
             UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
 
-    grow-sapling:
-        needs: [collect-seeds, grow-seedling]
-        if: ${{ always() && (needs.collect-seeds.result == 'success' || needs.collect-seeds.result == 'skipped') && (needs.grow-seedling.result == 'success' || needs.grow-seedling.result == 'skipped') && inputs.run_sapling }}
+    sapling:
+        needs: [seeds, seedling]
+        if: ${{ always() && (needs.seeds.result == 'success' || needs.seeds.result == 'skipped') && (needs.seedling.result == 'success' || needs.seedling.result == 'skipped') && inputs.run_sapling }}
         uses: ./.github/workflows/2-grow-sapling.yaml
         with:
             test_mode: ${{ inputs.test_mode }}
@@ -110,9 +110,9 @@ jobs:
         secrets:
             UNY_AUTO_PAT: ${{ secrets.UNY_AUTO_PAT }}
 
-    grow-trunk:
-        needs: [collect-seeds, grow-seedling, grow-sapling]
-        if: ${{ always() && (needs.collect-seeds.result == 'success' || needs.collect-seeds.result == 'skipped') && (needs.grow-seedling.result == 'success' || needs.grow-seedling.result == 'skipped') && (needs.grow-sapling.result == 'success' || needs.grow-sapling.result == 'skipped') && inputs.run_trunk }}
+    trunk:
+        needs: [seeds, seedling, sapling]
+        if: ${{ always() && (needs.seeds.result == 'success' || needs.seeds.result == 'skipped') && (needs.seedling.result == 'success' || needs.seedling.result == 'skipped') && (needs.sapling.result == 'success' || needs.sapling.result == 'skipped') && inputs.run_trunk }}
         uses: ./.github/workflows/3-grow-trunk.yaml
         with:
             test_mode: ${{ inputs.test_mode }}

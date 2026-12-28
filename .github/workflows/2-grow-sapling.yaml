@@ -76,7 +76,7 @@ env:
     UNY_UNYPKG_REF: ${{ inputs.unypkg_ref }}
 
 jobs:
-    grow-sapling:
+    grow:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout root
@@ -109,7 +109,7 @@ jobs:
                   name: seedling-rootfs
                   path: _seedling
 
-            - name: Run Sapling
+            - name: Grow Sapling
               run: ./2-sapling/run-sapling.bash
 
             - name: Upload Sapling outputs (on failure or when release publishing is off)
