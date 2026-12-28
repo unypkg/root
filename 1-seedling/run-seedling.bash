@@ -5,6 +5,22 @@ script_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_root="$(cd "${script_dir}/.." && pwd)"
 self_host="${UNY_SELF_HOST:-true}"
 
+next_build_num() {
+    local repo="$1" prefix="$2" ym="$3" max_b
+    max_b="$(gh release list -R "$repo" --limit 100 --json tagName -q '.[] | .tagName' 2>/dev/null | sed -n "s|^${prefix}-${ym}-b\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1 || true)"
+    echo "$((${max_b:-0} + 1))"
+}
+
+seedling_prefix="seedling"
+[[ "${UNY_TEST_MODE:-no}" == "yes" ]] && seedling_prefix="seedling-test"
+ym_now="$(date -u +%Y.%m)"
+if [[ -n "${GH_TOKEN:-}" ]]; then
+    seedling_build_num="$(next_build_num "${UNY_TEST_REPO:-unypkg/root}" "$seedling_prefix" "$ym_now")"
+else
+    seedling_build_num="${GITHUB_RUN_NUMBER:-0}"
+fi
+export GITHUB_RUN_NUMBER="$seedling_build_num"
+
 mkdir -p "${repo_root}/artifacts"
 
 if [[ "$self_host" == "true" ]]; then

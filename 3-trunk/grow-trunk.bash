@@ -298,15 +298,9 @@ fi
 
 # Note: Old trunk releases are intentionally retained (N-1 rollback safety).
 if [[ "$UNY_PUBLISH_RELEASE" == "yes" ]]; then
-    tag_name="${tag_prefix}-${snapshot_ver}"
-    if gh -R "$UNY_BASE_REPO" release view "$tag_name" >/dev/null 2>&1; then
-        b_num=1
-        ym_prefix="${snapshot_ver%-b*}"
-        while gh -R "$UNY_BASE_REPO" release view "${tag_prefix}-${ym_prefix}-b${b_num}" >/dev/null 2>&1; do
-            b_num=$((b_num + 1))
-        done
-        tag_name="${tag_prefix}-${ym_prefix}-b${b_num}"
-    fi
+    ym_prefix="${snapshot_ver%-b*}"
+    max_b="$(gh release list -R "$UNY_BASE_REPO" --limit 100 --json tagName -q '.[] | .tagName' 2>/dev/null | sed -n "s|^${tag_prefix}-${ym_prefix}-b\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1 || true)"
+    tag_name="${tag_prefix}-${ym_prefix}-b$((${max_b:-0} + 1))"
     if [[ "$UNY_TEST_MODE" == "yes" ]]; then
         gh -R "$UNY_BASE_REPO" release create "$tag_name" --draft --prerelease --target test --generate-notes \
             "$out_archive" "$verify_report" "${artifact_dir}/manifest-${snapshot_ver}.txt"

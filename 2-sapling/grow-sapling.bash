@@ -1550,32 +1550,21 @@ else
 fi
 
 if [[ "${UNY_PUBLISH_RELEASE:-yes}" == "yes" && -n "${GH_TOKEN:-}" ]]; then
+    ym_prefix="${uny_snapshot_ver%-b*}"
     if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
         uny_ensure_test_repo "$UNY_TEST_REPO"
-        sapling_tag="sapling-test-${uny_snapshot_ver}"
-        if gh -R "$UNY_TEST_REPO" release view "$sapling_tag" >/dev/null 2>&1; then
-            b_num=1
-            ym_prefix="${uny_snapshot_ver%-b*}"
-            while gh -R "$UNY_TEST_REPO" release view "sapling-test-${ym_prefix}-b${b_num}" >/dev/null 2>&1; do
-                b_num=$((b_num + 1))
-            done
-            sapling_tag="sapling-test-${ym_prefix}-b${b_num}"
-        fi
+        sapling_prefix="sapling-test"
+    else
+        sapling_prefix="sapling"
+    fi
+    max_b="$(gh release list -R "$UNY_TEST_REPO" --limit 100 --json tagName -q '.[] | .tagName' 2>/dev/null | sed -n "s|^${sapling_prefix}-${ym_prefix}-b\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1 || true)"
+    sapling_tag="${sapling_prefix}-${ym_prefix}-b$((${max_b:-0} + 1))"
+    if [[ "${UNY_TEST_MODE:-yes}" == "yes" ]]; then
         gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --draft --prerelease --generate-notes \
             "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
-        gh -R "$UNY_TEST_REPO" release edit "$sapling_tag" --draft=false
     else
-        sapling_tag="sapling-${uny_snapshot_ver}"
-        if gh -R "$UNY_TEST_REPO" release view "$sapling_tag" >/dev/null 2>&1; then
-            b_num=1
-            ym_prefix="${uny_snapshot_ver%-b*}"
-            while gh -R "$UNY_TEST_REPO" release view "sapling-${ym_prefix}-b${b_num}" >/dev/null 2>&1; do
-                b_num=$((b_num + 1))
-            done
-            sapling_tag="sapling-${ym_prefix}-b${b_num}"
-        fi
         gh -R "$UNY_TEST_REPO" release create "$sapling_tag" --draft --generate-notes \
             "$sapling_archive" "$logs_archive" "$artifact_dir/manifest-${uny_snapshot_ver}.txt" "$verify_report"
-        gh -R "$UNY_TEST_REPO" release edit "$sapling_tag" --draft=false
     fi
+    gh -R "$UNY_TEST_REPO" release edit "$sapling_tag" --draft=false
 fi
