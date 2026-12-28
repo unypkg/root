@@ -98,6 +98,8 @@ if [[ "$self_host" == "true" ]]; then
     sudo cp -L /etc/resolv.conf /uny-host/etc/resolv.conf 2>/dev/null || true
     sudo cp -L /etc/ssl/certs/ca-certificates.crt /uny-host/etc/ssl/certs/ca-certificates.crt 2>/dev/null || true
     sudo cp -a "${repo_root}/_tree/tend/pollinate.sh" /uny-target/git/tree/tend/pollinate.sh
+    # Sanitized /nux/bin/* scripts in trunk use #!/uny/nux/bin/<interp>; point /uny/nux at host /nux during self-host build.
+    sudo ln -sfn /nux /uny-target/nux
     sudo mount --bind /uny-target /uny-host/uny
     sudo mount --bind /uny-host/pkg /uny-target/pkg
     sudo mount --bind "${repo_root}/artifacts" /uny-host/artifacts
