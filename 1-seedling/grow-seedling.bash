@@ -836,6 +836,13 @@ esac
 ######################################################################################################################
 ### Enter Chroot
 
+# In self-host mode, run-seedling.bash links /uny/nux -> /nux so host /nux/bin/* shebangs resolve
+# during Stage 1 cross-compilation. Remove it before entering the target chroot so it doesn't
+# become a self-referencing /nux -> /nux loop inside the nested unyc (or leak into the tarball).
+if [[ -L "$UNY/nux" && "$(readlink "$UNY/nux")" == "/nux" ]]; then
+    rm -f "$UNY/nux"
+fi
+
 unyc <<'EOFUNY2' || exit 1
 set -evx
 # Ensure nested chroot virtual fs mounts succeeded before building
