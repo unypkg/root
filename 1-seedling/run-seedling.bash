@@ -17,6 +17,13 @@ if [[ "$self_host" == "true" ]]; then
     trunk_arc="$(find /tmp/uny-trunk-dl -maxdepth 1 -type f ! -name '*-logs-*' | head -n 1)"
     sudo tar --auto-compress -xf "$trunk_arc" -C /uny-host
     sudo ln -sfn /uny-host /uny
+    # trunk ships /uny/pkg/unypkg/{bin,lib} as symlinks; unlink before overlaying _unypkg.
+    for entry in "${repo_root}/_unypkg/"*; do
+        name="$(basename "$entry")"
+        if [[ -L "/uny-host/pkg/unypkg/${name}" ]]; then
+            sudo rm -f "/uny-host/pkg/unypkg/${name}"
+        fi
+    done
     sudo cp -a "${repo_root}/_unypkg/"* /uny-host/pkg/unypkg/
     sudo chmod +x /uny-host/pkg/unypkg/bin/unyp /uny-host/pkg/unypkg/bin/unyc
     sudo ln -sf /uny-host/pkg/unypkg/bin/unyp /bin/unyp
